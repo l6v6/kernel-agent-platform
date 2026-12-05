@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kernel Agent Platform</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="container">
+    <header class="page-header">
+      <div>
+        <p class="eyebrow">GPU Operator Platform</p>
+        <h1>Kernel Agent Platform</h1>
+        <p class="subtitle">提交并查看 vector_add 算子任务的模拟生成与评估结果。</p>
+      </div>
+      <span class="stage-badge">第一阶段 · Mock</span>
+    </header>
+
+    <section class="panel">
+      <div class="section-heading">
+        <div>
+          <h2>创建任务</h2>
+          <p>当前仅支持一维 vector_add 和 float32。</p>
+        </div>
+      </div>
+      <form id="task-form" class="task-form">
+        <label>
+          算子
+          <input name="operator" value="vector_add" required>
+        </label>
+        <label>
+          Shape
+          <input name="shape" value="4" inputmode="numeric" required>
+          <small>使用逗号分隔，例如：4</small>
+        </label>
+        <label>
+          Dtype
+          <input name="dtype" value="float32" required>
+        </label>
+        <label class="full-width">
+          描述
+          <textarea name="description" rows="3" placeholder="计算两个向量对应位置元素之和"></textarea>
+        </label>
+        <div class="form-actions full-width">
+          <button type="submit">提交任务</button>
+          <span id="form-message" class="message" role="status"></span>
+        </div>
+      </form>
+    </section>
+
+    <section class="content-grid">
+      <section class="panel">
+        <div class="section-heading">
+          <div>
+            <h2>任务详情</h2>
+            <p id="task-summary">提交任务后显示详情。</p>
+          </div>
+          <button id="refresh-button" class="secondary-button" type="button" disabled>刷新</button>
+        </div>
+        <div id="empty-state" class="empty-state">暂无任务结果</div>
+        <div id="task-detail" class="detail hidden">
+          <dl class="metadata">
+            <div><dt>Task ID</dt><dd id="task-id">—</dd></div>
+            <div><dt>状态</dt><dd id="task-status">—</dd></div>
+            <div><dt>算子</dt><dd id="task-operator">—</dd></div>
+            <div><dt>Shape</dt><dd id="task-shape">—</dd></div>
+            <div><dt>Dtype</dt><dd id="task-dtype">—</dd></div>
+          </dl>
+
+          <div class="result-block">
+            <h3>生成代码</h3>
+            <pre id="generation-code">暂无数据</pre>
+            <p id="generation-error" class="error-text hidden"></p>
+          </div>
+
+          <div class="result-block">
+            <h3>执行结果</h3>
+            <pre id="execution-output">暂无数据</pre>
+            <p id="execution-error" class="error-text hidden"></p>
+          </div>
+
+          <div class="result-block">
+            <h3>正确性评估</h3>
+            <div id="evaluation-result" class="evaluation-card">暂无数据</div>
+          </div>
+
+          <div class="result-block">
+            <h3>性能记录</h3>
+            <div id="benchmark-result" class="benchmark-card">暂无数据</div>
+          </div>
+        </div>
+      </section>
+    </section>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
