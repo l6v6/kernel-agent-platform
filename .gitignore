@@ -61,6 +61,15 @@ cover/
 local_settings.py
 db.sqlite3
 db.sqlite3-journal
+# Local SQLite databases and journal files
+*.sqlite
+*.sqlite3
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3-journal
+*.sqlite3-wal
+*.sqlite3-shm
 
 # Flask stuff:
 instance/
