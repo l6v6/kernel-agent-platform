@@ -2,11 +2,13 @@
 """
 项目后端启动入口。
 
-负责：
-1. 创建各模块实例或导入模块函数
-2. 组装 TaskManager
-3. 创建 FastAPI 应用
+负责创建 FastAPI 应用，并组装：
+Generator、Executor、Ground Truth、Evaluator、
+Benchmark、SQLite Repository 和 TaskManager。
 """
+
+import os
+from pathlib import Path
 
 from fastapi import FastAPI
 
@@ -20,14 +22,20 @@ from evaluator.ground_truth import compute_expected
 from evaluator.correctness import evaluate
 from evaluator.benchmark import measure
 
+from storage import SQLiteTaskRepository
+
 
 def create_app(repository=None):
     """
     创建 FastAPI 应用。
 
     repository:
-        可传入 D 提供的 SQLite Repository。
-        未传入时，TaskManager 暂时使用内存存储。
+        可选的 Repository 实例。
+
+        如果测试时传入临时 SQLite Repository，
+        就使用测试数据库。
+
+        如果不传入，则使用项目默认 SQLite 数据库。
     """
 
     app = FastAPI(
@@ -36,7 +44,24 @@ def create_app(repository=None):
         version="0.1.0",
     )
 
-    # 组装各个模块
+    # 正式运行时默认使用 SQLite。
+    if repository is None:
+        default_db = (
+            Path(__file__).resolve().parents[1]
+            / "data"
+            / "tasks.sqlite3"
+        )
+
+        # 允许通过环境变量指定数据库位置。
+        db_path = Path(
+            os.getenv("KERNEL_AGENT_DB_PATH", str(default_db))
+        )
+
+        # 创建数据库文件所在目录。
+        db_path.parent.mkdir(parents=True, exist_ok=True)
+
+        repository = SQLiteTaskRepository(db_path)
+
     task_manager = TaskManager(
         generator=generate,
         executor=run,
@@ -46,7 +71,9 @@ def create_app(repository=None):
         repository=repository,
     )
 
-    # 注册路由
+    app.state.task_manager = task_manager
+    app.state.repository = repository
+
     app.include_router(
         create_router(task_manager),
         prefix="/api",

@@ -35,12 +35,7 @@ def measure(task, execution_result=None) -> BenchmarkResult:
 
     # 执行失败时，不应该生成看似正常的性能结果。
     if execution_result is not None and not execution_result.success:
-        return BenchmarkResult(
-            latency_ms=None,
-            is_simulated=True,
-            measurement_method="mock",
-            note="执行失败，未生成有效性能数据。"
-        )
+        raise ValueError("执行失败，不能生成有效的性能记录。")
 
     return BenchmarkResult(
         latency_ms=MOCK_LATENCY_MS,
