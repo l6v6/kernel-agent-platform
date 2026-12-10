@@ -15,6 +15,7 @@ Backend 任务管理模块。
 
 from uuid import uuid4
 from typing import Callable
+from datetime import datetime, timezone
 
 from contracts.task import Task, TaskCreate, TestCase
 from contracts.common import TaskStatus, FailureStage
@@ -48,6 +49,30 @@ class InMemoryTaskRepository:
         """根据任务 ID 获取结果。"""
         return self._results.get(task_id)
 
+    
+    def list_task_results(self, status=None, limit=20, offset=0):
+        """返回 (当前页结果, 符合条件的总数)。"""
+        results = list(self._results.values())
+
+        if status is not None:
+            status_value = getattr(status, "value", status)
+            results = [
+                item for item in results
+                if item.task.status.value == status_value
+            ]
+
+        results.sort(
+            key=lambda item: (
+                item.task.created_at,
+                item.task.task_id
+            ),
+            reverse=True,
+        )
+
+        total = len(results)
+        return results[offset:offset + limit], total
+
+
 
 class TaskManager:
     """
@@ -79,13 +104,26 @@ class TaskManager:
             else InMemoryTaskRepository()
         )
 
+    
     def _save(self, result: TaskResult):
-        """统一保存任务结果。"""
+        """更新任务时间，并统一保存任务结果。"""
+        result.task.updated_at = datetime.now(timezone.utc)
         self.repository.save_task_result(result)
+
 
     def get_task(self, task_id: str):
         """根据任务 ID 查询任务结果。"""
         return self.repository.get_task_result(task_id)
+
+    
+    def list_tasks(self, status=None, limit=20, offset=0):
+        """分页查询任务结果。"""
+        return self.repository.list_task_results(
+            status=status,
+            limit=limit,
+            offset=offset,
+        )
+
 
     def _build_test_case(self, task: Task) -> TestCase:
         """
