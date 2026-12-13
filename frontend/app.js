@@ -126,8 +126,8 @@ form.addEventListener("submit", async (event) => {
   event.preventDefault();
   const formData = new FormData(form);
   const shape = formData.get("shape").split(",").map((value) => Number(value.trim()));
-  if (shape.some((dimension) => !Number.isInteger(dimension) || dimension <= 0)) {
-    setMessage("Shape 必须由正整数组成，例如 4 或 4,8。", true);
+  if (shape.length !== 1 || shape.some((dimension) => !Number.isInteger(dimension) || dimension <= 0)) {
+    setMessage("当前仅支持一个正整数 Shape，例如 4。", true);
     return;
   }
   setMessage("正在提交任务……");
