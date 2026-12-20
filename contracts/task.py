@@ -92,6 +92,7 @@ class TestCase(ContractModel):
     """
     Test case used by the executor and evaluator.
     """
+    __test__ = False
 
     case_id: str = Field(
         min_length=1,
@@ -111,3 +112,5 @@ class TestCase(ContractModel):
         ge=0,
         description="Allowed floating-point error",
     )
+
+   
