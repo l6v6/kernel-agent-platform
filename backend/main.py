@@ -11,6 +11,7 @@ import os
 from pathlib import Path
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
 from backend.routes import create_router
 from backend.task_manager import TaskManager
@@ -42,6 +43,13 @@ def create_app(repository=None):
         title="Kernel Agent Platform",
         description="GPU 算子自动生成与测试平台",
         version="0.1.0",
+    )
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["http://127.0.0.1:8765", "http://localhost:8765"],
+        allow_methods=["GET", "POST"],
+        allow_headers=["Content-Type"],
     )
 
     # 正式运行时默认使用 SQLite。
