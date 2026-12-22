@@ -224,6 +224,8 @@ class KnowledgeManager:
         }
         if knowledge_type == "kernel" and kernel_verification_fields.intersection(updates):
             updates["validation_status"] = KnowledgeStatus.UNVERIFIED.value
+            updates["correctness_passed"] = None
+            updates["performance_metrics"] = {}
 
         saved = self.repository.update_knowledge(knowledge_type, record_id, updates)
         if saved is None:
