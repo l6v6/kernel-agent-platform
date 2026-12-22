@@ -204,7 +204,16 @@ class KnowledgeManager:
         if current is None:
             raise KnowledgeNotFoundError(f"知识记录不存在：{record_id}")
 
-        validated = UPDATE_MODELS[knowledge_type].model_validate(self._to_dict(data))
+        # A Pydantic Update model already knows which fields the caller supplied.
+        # Preserve that field set here: dumping all defaults would turn omitted
+        # optional fields into explicit nulls and incorrectly reject valid PATCH-like
+        # updates (or erase existing values).
+        if isinstance(data, BaseModel):
+            update_payload = data.model_dump(mode="json", exclude_unset=True)
+        else:
+            update_payload = dict(data)
+
+        validated = UPDATE_MODELS[knowledge_type].model_validate(update_payload)
         # Keep explicit nulls for nullable fields; omitted fields remain untouched.
         updates = validated.model_dump(mode="json", exclude_unset=True)
         if not updates:
