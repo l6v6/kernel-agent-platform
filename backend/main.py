@@ -48,7 +48,7 @@ def create_app(repository=None):
     app.add_middleware(
         CORSMiddleware,
         allow_origins=["http://127.0.0.1:8765", "http://localhost:8765"],
-        allow_methods=["GET", "POST"],
+        allow_methods=["GET", "POST", "PUT", "DELETE"],
         allow_headers=["Content-Type"],
     )
 
