@@ -254,3 +254,50 @@ storage/database.py
 10. 自动化测试。
 
 完成上述目标后，知识库能够为第三阶段真实 LLM Kernel 生成和优化提供数据支持。
+
+## 8. Backend 与 Storage 的接口（必须保持一致）
+
+KnowledgeManager 通过以下方法调用 Storage。Member D 请按此签名实现；如果确实需要调整，先在组内确认，再同步修改 Manager、测试和设计文档。
+
+```python
+create_knowledge(knowledge_type: str, record: dict) -> dict
+
+list_knowledge(
+    knowledge_type: str,
+    filters: dict,
+    limit: int,
+    offset: int
+) -> tuple[list[dict], int]
+
+get_knowledge(knowledge_type: str, record_id: str) -> dict | None
+
+update_knowledge(
+    knowledge_type: str,
+    record_id: str,
+    updates: dict
+) -> dict | None
+
+delete_knowledge(knowledge_type: str, record_id: str) -> bool
+
+has_references(knowledge_type: str, record_id: str) -> bool
+
+search_knowledge(
+    query: KnowledgeSearchQuery
+) -> tuple[list[dict], int]
+```
+
+
+数据约定：
+
+- knowledge_type 只能是 operator、kernel、hardware、experience、failure。
+- Repository 与 Manager 之间使用 JSON 兼容字典。
+- 枚举使用字符串，时间使用 ISO-8601 字符串。
+- create_knowledge 返回创建后的完整记录。
+- list_knowledge 返回 (当前页记录, 符合条件的总数)。
+- get_knowledge、update_knowledge 在记录不存在时返回 None。
+- delete_knowledge 返回是否实际删除。
+- has_references 检查会阻止删除的关联知识。
+- search_knowledge 的每条混合检索结果都必须包含 type 字段。
+- Repository 不处理 HTTP 请求、状态码或 Pydantic 请求校验。
+
+第二阶段允许手工录入 Kernel 的 correctness_passed 和 performance_metrics，但不能仅凭字段值升级 validation_status。Kernel 代码或关键配置发生变化后，Manager 会把验证状态重置为 unverified，并清除对应旧验证字段。第三阶段再把真实验证结果的权威写入权限收敛到受控验证流程。
