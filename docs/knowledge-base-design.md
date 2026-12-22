@@ -144,15 +144,28 @@ Failure Case 可以关联 Operator、Kernel 和 Hardware。
 不得在各自的业务模块中重新定义同名数据结构。
 
 核心模型：
-
 - KnowledgeBase
+- KnowledgeCreateBase
+- KnowledgeUpdateBase
+- OperatorKnowledgeCreate
+- OperatorKnowledgeUpdate
 - OperatorKnowledge
+- KernelKnowledgeCreate
+- KernelKnowledgeUpdate
 - KernelKnowledge
+- HardwareKnowledgeCreate
+- HardwareKnowledgeUpdate
 - HardwareKnowledge
+- OptimizationExperienceCreate
+- OptimizationExperienceUpdate
 - OptimizationExperience
+- FailureCaseCreate
+- FailureCaseUpdate
 - FailureCase
 - KnowledgeStatus
-- FailureStage
+- KnowledgeFailureStage
+- KnowledgeSearchQuery
+- KnowledgeListResponse
 
 新增字段或修改字段时，必须先与项目负责人沟通，并同步修改 API 文档和测试。
 
