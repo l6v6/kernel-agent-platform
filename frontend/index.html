@@ -17,7 +17,8 @@
       <span class="stage-badge">第二阶段 · 集成</span>
     </header>
 
-    <section class="panel">
+    <nav class="workspace-nav" aria-label="功能导航"><a href="#tasks">任务管理</a><a href="#knowledge">知识库</a></nav>
+    <section class="panel" id="tasks">
       <div class="section-heading">
         <div>
           <h2>创建任务</h2>
@@ -85,7 +86,19 @@
         <div class="result-block"><h3>性能记录</h3><div id="benchmark-result" class="benchmark-card">暂无数据</div></div>
       </div>
     </section>
+    <section class="panel knowledge-panel" id="knowledge" aria-labelledby="knowledge-title">
+      <div class="section-heading"><div><h2 id="knowledge-title">知识库</h2><p>管理算子、Kernel、硬件、优化经验与失败案例。</p></div><button id="knowledge-create" type="button">新增知识</button></div>
+      <div id="knowledge-types" class="knowledge-types" aria-label="知识类型"></div>
+      <form id="knowledge-search" class="knowledge-search"><label>关键词<input name="keyword" type="search" placeholder="按名称、描述或错误信息搜索"></label><button type="submit" class="secondary-button">搜索</button></form>
+      <p id="knowledge-message" class="message" role="status" aria-live="polite"></p>
+      <div id="knowledge-list" class="knowledge-list"></div>
+      <div class="pagination"><button id="knowledge-prev" class="secondary-button" type="button">上一页</button><span id="knowledge-page"></span><button id="knowledge-next" class="secondary-button" type="button">下一页</button></div>
+      <section id="knowledge-detail" class="knowledge-detail hidden" aria-labelledby="knowledge-detail-title"><div class="section-heading"><h3 id="knowledge-detail-title">知识详情</h3><div class="list-actions"><button id="knowledge-edit" type="button" class="secondary-button">编辑</button><button id="knowledge-delete" type="button" class="danger-button">删除</button></div></div><dl id="knowledge-detail-fields"></dl></section>
+      <section id="knowledge-editor" class="knowledge-detail hidden" aria-labelledby="knowledge-editor-title"><h3 id="knowledge-editor-title">新增知识</h3><p class="message">数组和对象使用 JSON；可空字段留空表示 null。修改时仅提交发生变化的字段。</p><form id="knowledge-form"><div id="knowledge-fields" class="knowledge-fields"></div><div class="form-actions"><button type="submit">保存</button><button id="knowledge-cancel" type="button" class="secondary-button">取消</button></div><p id="knowledge-form-message" class="message error" role="alert"></p></form></section>
+    </section>
   </main>
   <script src="app.js"></script>
+  <script src="knowledge_api.js"></script>
+  <script src="knowledge.js"></script>
 </body>
 </html>
