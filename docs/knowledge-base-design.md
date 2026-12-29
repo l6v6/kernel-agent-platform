@@ -285,3 +285,60 @@ Repository 负责实际数据库读写。
 - 大规模自动知识抽取。
 
 本阶段首先保证知识能够正确录入、保存、查询、修改、删除和展示。
+
+## 11. Backend 与 Storage 的 Repository 接口约定
+
+为便于 Backend 和 Storage 并行开发，KnowledgeManager 不直接依赖 SQLite，而是依赖 Repository 接口。storage/knowledge_repository.py 应实现以下方法：
+
+```python
+create_knowledge(knowledge_type: str, record: dict) -> dict
+
+list_knowledge(
+    knowledge_type: str,
+    filters: dict,
+    limit: int,
+    offset: int
+) -> tuple[list[dict], int]
+
+get_knowledge(knowledge_type: str, record_id: str) -> dict | None
+
+update_knowledge(
+    knowledge_type: str,
+    record_id: str,
+    updates: dict
+) -> dict | None
+
+delete_knowledge(knowledge_type: str, record_id: str) -> bool
+
+has_references(knowledge_type: str, record_id: str) -> bool
+
+search_knowledge(
+    query: KnowledgeSearchQuery
+) -> tuple[list[dict], int]
+```
+
+
+接口约定：
+
+1. knowledge_type 只能是 operator、kernel、hardware、experience、failure。
+2. Repository 与 Manager 之间使用 JSON 兼容字典；枚举保存为字符串，时间保存为 ISO-8601 字符串。
+3. create_knowledge 返回创建后的完整记录。
+4. list_knowledge 返回当前页记录和满足条件的总数。
+5. get_knowledge、update_knowledge 在记录不存在时返回 None。
+6. delete_knowledge 返回是否实际删除。
+7. has_references 检查会阻止删除的关联记录。
+8. search_knowledge 支持混合类型；每条结果必须增加 type 字段。
+9. Repository 不负责 HTTP 状态码、请求模型校验和业务错误消息。
+10. 关联检查和删除操作应考虑 SQLite 外键约束，避免并发写入留下孤立关联。
+
+如果 Storage 需要调整方法签名，必须先与项目负责人确认，再同步修改 Manager、测试和本文件。
+
+## 12. 第二阶段 Kernel 验证字段的使用边界
+
+第二阶段允许在知识记录中保存人工录入的 correctness_passed 和 performance_metrics，以支持知识整理、实验记录和前端展示。
+
+但这些字段本身不代表系统已经完成真实编译、运行或 GPU 性能测试。新建记录的 validation_status 仍默认为 unverified，不能因为字段被填写就自动升级为 correctness_verified 或 performance_verified。
+
+当 Kernel 代码或关键运行配置变化时，Manager 会将 validation_status 设回 unverified，并清除与旧实现对应的正确性和性能字段，避免把旧数据误认为新代码的验证结果。
+
+第三阶段接入真实验证流程后，再将验证数据的权威写入权限收敛到受控测试流程，并记录可追溯的设备、软件环境和测量证据。
