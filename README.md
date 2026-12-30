@@ -1,5 +1,15 @@
 # Kernel Agent Platform
 
+## Phase 2 知识库
+
+当前平台提供 Operator、Kernel、Hardware、Optimization Experience 和 Failure Case 的 CRUD、关联保护、SQLite 持久化和统一检索。知识库通过 FastAPI 与前端页面访问，接口见 `docs/knowledge-api.md`。
+
+按下方启动步骤运行后，打开 http://127.0.0.1:8765 并进入知识库。后端默认监听 8000，接口文档位于 http://127.0.0.1:8000/docs 。
+
+Phase 1 的生成、执行和性能评估仍为模拟流程。真实 LLM 和 GPU 验证属于尚未完成的 Phase 3。下方第一阶段说明保留其原有范围。
+
+验收记录见 `docs/phase2-acceptance.md`。
+
 基于大语言模型的 GPU 算子自动生成与测试平台。
 
 ## 1. 项目简介
@@ -370,7 +380,7 @@ $env:KERNEL_AGENT_DB_PATH = "data/my_tasks.sqlite3"
 
 `docs/development.md`
 
-## 12. 当前限制与后续工作
+## 12. Phase 1 历史限制与后续工作
 
 当前阶段主要完成平台的基础架构和模拟闭环。
 

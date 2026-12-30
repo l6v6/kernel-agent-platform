@@ -5,12 +5,7 @@ from typing import Any, Protocol
 from contracts.knowledge import KernelKnowledgeCreate, OperatorKnowledgeCreate
 
 
-class KnowledgeNotFoundError(LookupError):
-    """The requested record or one of its dependencies is missing."""
-
-
-class KnowledgeConflictError(Exception):
-    """Another record still references the record being deleted."""
+from knowledge.errors import KnowledgeNotFoundError, KnowledgeConflictError
 
 
 class Repository(Protocol):
@@ -59,5 +54,7 @@ def validate_kernel(data: KernelKnowledgeCreate, repository: Repository) -> None
     require_text("language", data.language)
     require_text("code", data.code)
     require_record(repository, "operator", data.operator_id)
+    if len(set(data.hardware_ids)) != len(data.hardware_ids):
+        raise ValueError("hardware_ids 不能包含重复 ID")
     for hardware_id in data.hardware_ids:
         require_record(repository, "hardware", hardware_id)

@@ -6,8 +6,7 @@ from contracts.knowledge import (KnowledgeListResponse, KnowledgeSearchQuery, Kn
     OptimizationExperience, OptimizationExperienceCreate, OptimizationExperienceUpdate)
 
 
-class KnowledgeNotFoundError(LookupError):
-    """A knowledge record or referenced record does not exist."""
+from knowledge.errors import KnowledgeNotFoundError, KnowledgeConflictError
 
 
 class _RecordService:
@@ -62,6 +61,8 @@ class _RecordService:
 
     def delete(self, record_id):
         self.get(record_id)
+        if self.repository.has_references(self.kind, record_id):
+            raise KnowledgeConflictError("知识记录仍被引用，不能删除")
         if not self.repository.delete_knowledge(self.kind, record_id):
             raise KnowledgeNotFoundError(f"{self.kind} does not exist: {record_id}")
         return {"message": "删除成功", "id": record_id}

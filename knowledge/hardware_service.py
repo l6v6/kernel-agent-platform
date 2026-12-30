@@ -38,12 +38,7 @@ class KnowledgeRepository(Protocol):
     def has_references(self, knowledge_type: str, record_id: str) -> bool: ...
 
 
-class HardwareNotFoundError(LookupError):
-    """Raised when a hardware record does not exist."""
-
-
-class HardwareConflictError(RuntimeError):
-    """Raised when a hardware record is still referenced by other knowledge."""
+from knowledge.errors import KnowledgeNotFoundError as HardwareNotFoundError, KnowledgeConflictError as HardwareConflictError
 
 
 class HardwareService:
