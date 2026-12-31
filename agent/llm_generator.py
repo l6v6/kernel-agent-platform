@@ -11,6 +11,7 @@ from urllib.parse import urlparse
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from contracts import ErrorInfo, GenerationResult, Task
+from contracts.workbench import OPERATIONS
 
 
 class _NoRedirect(HTTPRedirectHandler):
@@ -75,19 +76,31 @@ class LLMGenerator:
         return GenerationResult(success=False, language="triton",
                                 error=ErrorInfo(code="GENERATION_ERROR", message=message))
 
-    def __call__(self, task: Task) -> GenerationResult:
-        if (not isinstance(task, Task) or task.operator != "vector_add"
-                or task.dtype != "float32" or len(task.shape) != 1
-                or not 1 <= task.shape[0] <= 65536):
+    def __call__(self, task: Task, guidance: str = "") -> GenerationResult:
+        if not isinstance(task, Task) or task.dtype != "float32":
             return self._failure("Phase 3 supports one-dimensional float32 vector_add only.")
-        prompt = (
-            "Return only Python source code using torch and triton. Define launch(a, b) "
-            "which accepts two 1D CUDA float32 tensors and returns a new CUDA tensor "
-            "containing their elementwise sum. Implement the computation with a Triton "
-            "JIT kernel, including bounds masking for arbitrary lengths. Do not include "
-            "markdown fences, tests, or top-level execution."
-        )
+        if task.prompt:
+            signature = "launch(a)" if task.operator == "relu" else "launch(a, b)"
+            prompt = (
+                f"Return only Python source using torch and triton. Define {signature} for CUDA float32 tensors. "
+                f"{OPERATIONS[task.operator]} Use a Triton JIT kernel with bounds masks. "
+                "Use torch only for allocating outputs, never for the computation. "
+                "Return a fresh tensor, preserve inputs, handle tail dimensions. For matrix multiplication "
+                "use IEEE float32 input precision with tl.dot. Do not include tests or top-level execution."
+            )
+        else:
+            if task.operator != "vector_add" or len(task.shape) != 1 or not 1 <= task.shape[0] <= 65536:
+                return self._failure("Phase 3 supports one-dimensional float32 vector_add only.")
+            prompt = (
+                "Return only Python source code using torch and triton. Define launch(a, b) "
+                "which accepts two 1D CUDA float32 tensors and returns a new CUDA tensor "
+                "containing their elementwise sum. Implement the computation with a Triton "
+                "JIT kernel, including bounds masking for arbitrary lengths. Do not include "
+                "markdown fences, tests, or top-level execution."
+            )
         task_prompt = f"Operator: {task.operator}; dtype: {task.dtype}; shape: {task.shape}"
+        if guidance:
+            task_prompt += "\n" + guidance
         try:
             code = self._generate_source(prompt, task_prompt)
             if not isinstance(code, str) or not code.strip() or len(code) > 100_000:

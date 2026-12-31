@@ -11,6 +11,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from contracts import ErrorInfo, ExecutionResult
+from contracts.results import GPUEnvironment
 
 
 @dataclass(frozen=True)
@@ -70,8 +71,36 @@ class DockerGPUExecutor:
             for k in ("a", "b")
         )):
             return _failure("Invalid GPU inputs.")
+        try:
+            data = self._run_worker("gpu_worker.py", {"code": generation_result.code, **inputs})
+            output, latency = data["output"], data["latency_ms"]
+            if (not isinstance(output, list) or len(output) != task.shape[0]
+                    or any(type(x) not in (float, int) or not math.isfinite(x) for x in output)
+                    or type(latency) not in (float, int) or not math.isfinite(latency) or latency < 0):
+                return _failure("Invalid GPU worker result.")
+            return ExecutionResult(success=True, output=output, gpu_latency_ms=latency,
+                                   gpu_environment=self.environment(data))
+        except RuntimeError as exc:
+            return _failure(str(exc))
+        except (OSError, ValueError, KeyError, TypeError):
+            return _failure("GPU execution or response failed.")
+
+    def environment(self, data):
+        return GPUEnvironment.model_validate({
+            **data["environment"],
+            "image": self.config.image,
+            "device_selector": self.config.device,
+        })
+
+    def evaluate_candidate(self, task, source, reference=None):
+        return self._run_worker("benchmark_worker.py", {
+            "code": source, "operator": task.operator, "shape": task.shape, "reference": reference,
+            "include_sample": True,
+        })
+
+    def _run_worker(self, filename, payload):
         name = "kernel-agent-" + uuid4().hex
-        worker = Path(__file__).with_name("gpu_worker.py").read_text(encoding="utf-8")
+        worker = Path(__file__).with_name(filename).read_text(encoding="utf-8")
         command = [
             "docker", "run", "--rm", "--pull", "never", "--name", name, "-i",
             "--network", "none", "--read-only", "--tmpfs", "/tmp:rw,exec,size=2g",
@@ -82,24 +111,17 @@ class DockerGPUExecutor:
             self.config.image, "python", "-I", "-c", worker,
         ]
         try:
-            payload = json.dumps({"code": generation_result.code, **inputs}, allow_nan=False)
+            payload = json.dumps(payload, allow_nan=False)
             command = self._command(command, len(payload.encode("utf-8")))
             proc = subprocess.run(command, input=payload, text=True, encoding="utf-8",
                                   capture_output=True, timeout=self.config.timeout_seconds)
             if proc.returncode:
-                return _failure("GPU container failed. Check Docker, image and GPU availability.")
+                raise RuntimeError("GPU container failed. Check Docker, image and GPU availability.")
             lines = [line.removeprefix("KERNEL_AGENT_RESULT=") for line in proc.stdout.splitlines()
                      if line.startswith("KERNEL_AGENT_RESULT=")]
             if len(lines) != 1:
-                return _failure("Invalid GPU worker response.")
-            data = json.loads(lines[0])
-            output, latency = data["output"], data["latency_ms"]
-            if (not isinstance(output, list) or len(output) != task.shape[0]
-                    or any(type(x) not in (float, int) or not math.isfinite(x) for x in output)
-                    or type(latency) not in (float, int) or not math.isfinite(latency) or latency < 0):
-                return _failure("Invalid GPU worker result.")
-            return ExecutionResult(success=True, output=output,
-                                   gpu_latency_ms=latency)
+                raise RuntimeError("Invalid GPU worker response.")
+            return json.loads(lines[0])
         except subprocess.TimeoutExpired:
             # Docker may keep running after the client is killed. Remove only our own container.
             try:
@@ -107,6 +129,4 @@ class DockerGPUExecutor:
                                capture_output=True, timeout=15)
             except (OSError, subprocess.TimeoutExpired):
                 pass
-            return _failure("GPU execution timed out; check the named container on the host.")
-        except (OSError, ValueError, KeyError, TypeError):
-            return _failure("GPU execution or response failed.")
+            raise RuntimeError("GPU execution timed out; check the named container on the host.") from None

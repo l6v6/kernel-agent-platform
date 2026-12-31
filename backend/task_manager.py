@@ -17,7 +17,7 @@ from uuid import uuid4
 from typing import Callable
 from datetime import datetime, timezone
 
-from contracts.task import Task, TaskCreate, TestCase
+from contracts.task import Task, TaskCreate, TaskProgress, TestCase
 from contracts.common import TaskStatus, FailureStage
 from contracts.results import (
     GenerationResult,
@@ -43,7 +43,7 @@ class InMemoryTaskRepository:
 
     def save_task_result(self, result: TaskResult):
         """保存任务结果。"""
-        self._results[result.task.task_id] = result
+        self._results[result.task.task_id] = result.model_copy(deep=True)
 
     def get_task_result(self, task_id: str):
         """根据任务 ID 获取结果。"""
@@ -108,6 +108,9 @@ class TaskManager:
     def _save(self, result: TaskResult):
         """更新任务时间，并统一保存任务结果。"""
         result.task.updated_at = datetime.now(timezone.utc)
+        progress = result.task.progress
+        if not progress or progress[-1].status != result.task.status:
+            progress.append(TaskProgress(status=result.task.status, recorded_at=result.task.updated_at))
         self.repository.save_task_result(result)
 
 
@@ -191,30 +194,28 @@ class TaskManager:
         )
 
     def create_task(self, request: TaskCreate) -> TaskResult:
-        """
-        创建并执行一个完整任务。
+        return self.run_task(self.queue_task(request))
 
-        参数：
-            request: 前端提交的 TaskCreate。
-
-        返回：
-            TaskResult: 任务执行的汇总结果。
-        """
-
-        # 1. 创建任务
+    def queue_task(self, request: TaskCreate, *, prompt=None, kernelbench_case=None,
+                   kernelbench_revision=None) -> Task:
+        """Save the task before scheduling its execution."""
         task_data = request.model_dump()
 
         task_data["task_id"] = str(uuid4())
         task_data["status"] = TaskStatus.PENDING
 
-        task = Task.model_validate(task_data)
+        task = Task.model_validate({
+            **task_data, "prompt": prompt, "kernelbench_case": kernelbench_case,
+            "kernelbench_revision": kernelbench_revision,
+        })
 
-        # 保存初始任务状态。
-        result = self._make_result(task)
-        self._save(result)
+        self._save(self._make_result(task))
+        return task
 
+    def run_task(self, task: Task) -> TaskResult:
         # 2. 调用 Generator
         task.status = TaskStatus.GENERATING
+        self._save(self._make_result(task))
 
         try:
             generation_result = self.generator(task)
@@ -244,6 +245,7 @@ class TaskManager:
             return result
 
         task.status = TaskStatus.GENERATED
+        self._save(self._make_result(task, generation=generation_result))
 
         # 3. 构造测试数据并获取 Ground Truth
         try:
@@ -277,6 +279,7 @@ class TaskManager:
 
         # 4. 调用 Executor
         task.status = TaskStatus.RUNNING
+        self._save(self._make_result(task, generation=generation_result))
 
         try:
             execution_result = self.executor(
@@ -313,6 +316,7 @@ class TaskManager:
 
         # 5. 调用 Correctness Evaluator
         task.status = TaskStatus.EVALUATING
+        self._save(self._make_result(task, generation=generation_result, execution=execution_result))
 
         try:
             evaluation_result = self.evaluator(

@@ -5,13 +5,17 @@ FastAPI 路由模块。
 负责接收前端请求，并调用 TaskManager。
 """
 
-from fastapi import APIRouter, HTTPException, Query
+import logging
+
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Query
 
 from contracts.task import TaskCreate
 from contracts.common import TaskStatus
+from contracts.workbench import PromptRequest, parse_prompt
 
+logger = logging.getLogger(__name__)
 
-def create_router(task_manager):
+def create_router(task_manager, workbench=None):
     router = APIRouter()
 
     @router.get("/health")
@@ -40,6 +44,40 @@ def create_router(task_manager):
                 status_code=500,
                 detail=f"任务执行失败：{str(exc)}",
             )
+
+    def run_submitted_task(task):
+        try:
+            task_manager.run_task(task)
+        except Exception:
+            logger.error("Background task %s ended with an error", task.task_id)
+
+    @router.post("/tasks/submit", status_code=202)
+    def submit_task(request: TaskCreate, background: BackgroundTasks):
+        task = task_manager.queue_task(request)
+        background.add_task(run_submitted_task, task)
+        return {"task_id": task.task_id}
+
+    @router.post("/workbench/interpret")
+    def interpret_prompt(request: PromptRequest):
+        try:
+            operator, shape, case = parse_prompt(request.prompt)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from None
+        return {"operator": operator, "shape": shape, "dtype": "float32", "kernelbench_case": case}
+
+    @router.post("/workbench/submit", status_code=202)
+    def submit_prompt(request: PromptRequest, background: BackgroundTasks):
+        if workbench is None:
+            raise HTTPException(status_code=503, detail="请使用真实模型和 GPU 模式启动算子工作台。")
+        try:
+            operator, shape, case = parse_prompt(request.prompt)
+            reference, revision = workbench.reference(case)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from None
+        task = task_manager.queue_task(TaskCreate(operator=operator, shape=shape), prompt=request.prompt,
+                                       kernelbench_case=case, kernelbench_revision=revision)
+        background.add_task(workbench.run, task, reference)
+        return {"task_id": task.task_id}
 
     @router.get("/tasks")
     def list_tasks(

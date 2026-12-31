@@ -9,6 +9,16 @@ from pathlib import Path
 
 def main():
     import torch
+    import triton
+
+    major, minor = torch.cuda.get_device_capability()
+    environment = {
+        "device_name": torch.cuda.get_device_name(),
+        "compute_capability": f"{major}.{minor}",
+        "torch_version": str(torch.__version__),
+        "triton_version": str(triton.__version__),
+        "cuda_version": torch.version.cuda,
+    }
 
     payload = json.load(sys.stdin)
     source = Path("/tmp/generated_kernel.py")
@@ -39,7 +49,7 @@ def main():
         end.synchronize()
         latency = start.elapsed_time(end) / 20
     print("KERNEL_AGENT_RESULT=" + json.dumps(
-        {"output": output, "latency_ms": latency}, allow_nan=False
+        {"output": output, "latency_ms": latency, "environment": environment}, allow_nan=False
     ), flush=True)
 
 

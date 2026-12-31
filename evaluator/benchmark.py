@@ -55,4 +55,5 @@ def measure_gpu(task, execution_result=None) -> BenchmarkResult:
         is_simulated=False,
         measurement_method="cuda_events",
         note="Mean of 20 launches after 5 warmup launches.",
+        gpu_environment=execution_result.gpu_environment,
     )

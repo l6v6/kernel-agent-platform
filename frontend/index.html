@@ -12,19 +12,33 @@
       <div>
         <p class="eyebrow">GPU Operator Platform</p>
         <h1>Kernel Agent Platform</h1>
-        <p class="subtitle">提交、筛选并查看 vector_add 算子任务的生成与评估结果。</p>
+        <p class="subtitle">用自然语言生成 Triton 算子，查看 GPU 实测、候选对比和知识反馈。</p>
       </div>
-      <span class="stage-badge">第二阶段 · 集成</span>
     </header>
 
     <nav class="workspace-nav" aria-label="功能导航"><a href="#tasks">任务管理</a><a href="#knowledge">知识库</a></nav>
     <section class="panel" id="tasks">
       <div class="section-heading">
         <div>
-          <h2>创建任务</h2>
-          <p>当前仅支持一维 vector_add 和 float32。</p>
+          <h2>算子工作台</h2>
+          <p>支持 float32 向量加法、ReLU、矩阵乘法和 KernelBench L1 #1。</p>
         </div>
       </div>
+      <form id="prompt-form" class="prompt-form">
+        <label>告诉助手你要生成什么
+          <textarea name="prompt" rows="3" required maxlength="1500" placeholder="帮我生成一个 128×64×96 的 float32 矩阵乘法"></textarea>
+        </label>
+        <div class="form-actions">
+          <button type="submit">生成并验证</button>
+          <button type="button" class="secondary-button" data-prompt="生成长度 1031 的 float32 向量加法">向量加法</button>
+          <button type="button" class="secondary-button" data-prompt="生成长度 1031 的 float32 ReLU">ReLU</button>
+          <button type="button" class="secondary-button" data-prompt="生成 float32 矩阵乘法 128×64×96">矩阵乘法</button>
+          <button type="button" class="secondary-button" data-prompt="KernelBench L1 #1">KernelBench L1 #1</button>
+        </div>
+      </form>
+      <p id="form-message" class="message" role="status"></p>
+      <details class="structured-form">
+      <summary>使用结构化参数</summary>
       <form id="task-form" class="task-form">
         <label>算子<input name="operator" value="vector_add" required></label>
         <label>Shape<input name="shape" value="4" inputmode="numeric" required><small>使用逗号分隔，例如：4</small></label>
@@ -32,9 +46,9 @@
         <label class="full-width">描述<textarea name="description" rows="3" placeholder="计算两个向量对应位置元素之和"></textarea></label>
         <div class="form-actions full-width">
           <button type="submit">提交任务</button>
-          <span id="form-message" class="message" role="status"></span>
         </div>
       </form>
+      </details>
     </section>
 
     <section class="panel task-list-panel">
@@ -44,10 +58,13 @@
           <select id="status-filter" aria-label="按状态筛选">
             <option value="">全部状态</option>
             <option value="pending">pending</option>
+            <option value="retrieving">retrieving</option>
             <option value="generating">generating</option>
             <option value="generated">generated</option>
             <option value="running">running</option>
             <option value="evaluating">evaluating</option>
+            <option value="optimizing">optimizing</option>
+            <option value="publishing">publishing</option>
             <option value="completed">completed</option>
             <option value="failed">failed</option>
           </select>
@@ -75,11 +92,32 @@
       </div>
       <div id="empty-state" class="empty-state">暂无任务结果</div>
       <div id="task-detail" class="detail hidden">
+        <section id="prompt-exchange" class="prompt-exchange hidden" aria-label="算子对话">
+          <p id="prompt-user"></p>
+          <p id="prompt-assistant"></p>
+          <button type="button" class="secondary-button" id="reuse-prompt">再次生成同一规格</button>
+        </section>
+        <section class="pipeline" aria-labelledby="pipeline-title">
+          <h3 id="pipeline-title">执行进度</h3>
+          <ol id="task-progress" class="task-progress" aria-label="任务阶段"></ol>
+          <p id="pipeline-status" class="message" role="status"></p>
+        </section>
         <dl class="metadata">
           <div><dt>Task ID</dt><dd id="task-id">—</dd></div><div><dt>状态</dt><dd id="task-status">—</dd></div>
           <div><dt>算子</dt><dd id="task-operator">—</dd></div><div><dt>Shape</dt><dd id="task-shape">—</dd></div>
           <div><dt>Dtype</dt><dd id="task-dtype">—</dd></div><div><dt>失败阶段</dt><dd id="failure-stage">—</dd></div>
         </dl>
+        <section id="workbench-result" class="result-block hidden" aria-labelledby="workbench-title">
+          <h3 id="workbench-title">候选与知识证据</h3>
+          <p id="knowledge-evidence" class="message"></p>
+          <div class="table-wrap">
+            <table class="task-table">
+              <thead><tr><th>轮次</th><th>正确性</th><th>Triton</th><th>PyTorch</th><th>加速比</th><th>吞吐量</th><th>峰值分配</th><th>源码</th></tr></thead>
+              <tbody id="candidate-rows"></tbody>
+            </table>
+          </div>
+          <p id="knowledge-publication" class="message"></p>
+        </section>
         <div class="result-block"><h3>生成代码</h3><pre id="generation-code">暂无数据</pre><p id="generation-error" class="error-text hidden"></p></div>
         <div class="result-block"><h3>执行结果</h3><pre id="execution-output">暂无数据</pre><p id="execution-error" class="error-text hidden"></p></div>
         <div class="result-block"><h3>正确性评估</h3><div id="evaluation-result" class="evaluation-card">暂无数据</div></div>

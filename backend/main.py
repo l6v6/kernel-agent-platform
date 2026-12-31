@@ -12,9 +12,11 @@ from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 from agent.generator import generate
 from backend.knowledge_manager import KnowledgeManager
+from backend.kernel_workbench import KernelWorkbench
 from backend.knowledge_routes import create_knowledge_router
 from backend.routes import create_router
 from backend.task_manager import TaskManager
@@ -87,11 +89,6 @@ def create_app(repository=None, knowledge_repository=None):
 
     app.state.task_manager = task_manager
     app.state.repository = repository
-    app.include_router(
-        create_router(task_manager),
-        prefix="/api",
-        tags=["Tasks"],
-    )
 
     # Storage is developed in parallel. Until its repository module exists,
     # Phase 1 remains runnable and tests may inject an in-memory repository.
@@ -112,6 +109,12 @@ def create_app(repository=None, knowledge_repository=None):
             prefix="/api",
         )
 
+    workbench = None
+    if mode == "real" and knowledge_repository is not None:
+        workbench = KernelWorkbench(task_manager, app.state.knowledge_manager, os.getenv("KERNELBENCH_DIR"))
+    app.include_router(create_router(task_manager, workbench), prefix="/api", tags=["Tasks"])
+    frontend = Path(__file__).resolve().parents[1] / "frontend"
+    app.mount("/", StaticFiles(directory=frontend, html=True), name="frontend")
     return app
 
 
