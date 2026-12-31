@@ -81,6 +81,11 @@ class ExecutionResult(ContractModel):
         description="Actual execution output",
     )
 
+    gpu_latency_ms: float | None = Field(
+        default=None, ge=0, allow_inf_nan=False,
+        description="CUDA event timing from the GPU worker, when available",
+    )
+
     error: ErrorInfo | None = Field(
         default=None,
         description="Error information",
@@ -107,6 +112,9 @@ class ExecutionResult(ContractModel):
             raise ValueError(
                 "Failed execution cannot contain output"
             )
+
+        if not self.success and self.gpu_latency_ms is not None:
+            raise ValueError("Failed execution cannot contain GPU timing")
 
         return self
 

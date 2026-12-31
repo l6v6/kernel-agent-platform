@@ -10,6 +10,8 @@ Phase 1 的生成、执行和性能评估仍为模拟流程。真实 LLM 和 GPU
 
 验收记录见 `docs/phase2-acceptance.md`。
 
+Phase 3 已提供可选的兼容 API 与 Docker GPU 适配入口。配置与联调步骤见 `docs/phase3-local-setup.md`。默认仍使用 Mock，真实资源需要单独验证。
+
 基于大语言模型的 GPU 算子自动生成与测试平台。
 
 ## 1. 项目简介
