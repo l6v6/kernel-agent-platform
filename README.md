@@ -6,9 +6,11 @@
 
 按下方启动步骤运行后，打开 http://127.0.0.1:8765 并进入知识库。后端默认监听 8000，接口文档位于 http://127.0.0.1:8000/docs 。
 
-Phase 1 的生成、执行和性能评估仍为模拟流程。真实 LLM 和 GPU 验证属于尚未完成的 Phase 3。下方第一阶段说明保留其原有范围。
-
 验收记录见 `docs/phase2-acceptance.md`。
+
+## Phase 3 真实模型与 GPU
+
+默认使用 Mock。真实模式提供网页算子工作台，支持以提示词提交 `float32` 向量加法、ReLU、矩阵乘法和 KernelBench L1 #1。后端使用已登录的 Codex 或兼容 API 生成 Triton 源码，通过 Docker 在 GPU 上完成 PyTorch 对照、候选迭代和验证结果回写。用 Uvicorn 在本机启动后，打开后端地址的根路径即可使用网页。配置、联调和验收记录见 `docs/phase3-local-setup.md`。
 
 基于大语言模型的 GPU 算子自动生成与测试平台。
 

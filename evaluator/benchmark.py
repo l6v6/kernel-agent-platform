@@ -43,3 +43,17 @@ def measure(task, execution_result=None) -> BenchmarkResult:
         measurement_method="mock",
         note="当前为模拟性能数据，不代表真实 GPU 性能。"
     )
+
+
+def measure_gpu(task, execution_result=None) -> BenchmarkResult:
+    """Use CUDA event timing only after successful GPU execution."""
+    if (execution_result is None or not execution_result.success
+            or execution_result.gpu_latency_ms is None):
+        raise ValueError("A successful GPU measurement is required.")
+    return BenchmarkResult(
+        latency_ms=execution_result.gpu_latency_ms,
+        is_simulated=False,
+        measurement_method="cuda_events",
+        note="Mean of 20 launches after 5 warmup launches.",
+        gpu_environment=execution_result.gpu_environment,
+    )

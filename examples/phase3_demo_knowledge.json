@@ -1,0 +1,827 @@
+[
+  {
+    "type": "operator",
+    "record": {
+      "name": "vector_add",
+      "description": "真实验收长度 1031，float32，两个同形状一维向量。",
+      "tags": [
+        "phase3-demo",
+        "float32"
+      ],
+      "source": "task:042b6972-e666-4530-8dcb-3a582266d965",
+      "id": "operator_workbench_vector_add",
+      "validation_status": "unverified",
+      "created_at": "2026-12-31T07:07:51.145808Z",
+      "updated_at": "2026-12-31T07:07:51.145808Z",
+      "category": "elementwise",
+      "formula": "out[i] = a[i] + b[i]",
+      "inputs": [],
+      "outputs": [],
+      "supported_dtypes": [
+        "float32"
+      ],
+      "reference_implementation": "torch.add"
+    }
+  },
+  {
+    "type": "operator",
+    "record": {
+      "name": "relu",
+      "description": "真实验收长度 1031，float32，一维输入。",
+      "tags": [
+        "phase3-demo",
+        "float32"
+      ],
+      "source": "task:e9301911-c95e-40dd-995e-1110bafe52a0",
+      "id": "operator_workbench_relu",
+      "validation_status": "unverified",
+      "created_at": "2026-12-31T07:07:04.812442Z",
+      "updated_at": "2026-12-31T07:07:04.812442Z",
+      "category": "activation",
+      "formula": "out[i] = max(a[i], 0)",
+      "inputs": [],
+      "outputs": [],
+      "supported_dtypes": [
+        "float32"
+      ],
+      "reference_implementation": "torch.relu"
+    }
+  },
+  {
+    "type": "operator",
+    "record": {
+      "name": "matmul",
+      "description": "真实验收 M×K×N 为 128×64×96，以及 KernelBench 4096×4096 方阵乘法。",
+      "tags": [
+        "phase3-demo",
+        "float32"
+      ],
+      "source": "task:02099e96-abad-458d-81e2-9017f91fb2c3",
+      "id": "operator_workbench_matmul",
+      "validation_status": "unverified",
+      "created_at": "2026-12-31T07:01:38.169310Z",
+      "updated_at": "2026-12-31T07:01:38.169310Z",
+      "category": "linear_algebra",
+      "formula": "C[m,n] = sum_k A[m,k] * B[k,n]",
+      "inputs": [],
+      "outputs": [],
+      "supported_dtypes": [
+        "float32"
+      ],
+      "reference_implementation": "torch.matmul"
+    }
+  },
+  {
+    "type": "hardware",
+    "record": {
+      "name": "WZ6 GPU 0 · RTX 4090 D",
+      "description": "此前实际执行过长度 1024、1031 的 Triton 向量加法。",
+      "tags": [
+        "phase3-demo",
+        "WZ6"
+      ],
+      "source": "WZ6 实机盘点及 Phase 3 容器验收",
+      "id": "hardware_wz6_gpu_0",
+      "validation_status": "unverified",
+      "created_at": "2026-12-31T07:15:53.463227Z",
+      "updated_at": "2026-12-31T07:15:53.463227Z",
+      "vendor": "NVIDIA",
+      "model": "GeForce RTX 4090 D",
+      "device_type": "GPU",
+      "architecture": "Ada Lovelace",
+      "memory_capacity_gb": 24.0,
+      "compute_capability": "8.9",
+      "software_stack": {
+        "gpu_index": 0,
+        "pci_bus_id": "00000000:31:00.0",
+        "driver_version": "620.73.04",
+        "reported_memory_mib": 24564,
+        "image_cuda": "12.9",
+        "torch": "2.8.0+cu129",
+        "triton": "3.4.0"
+      },
+      "specification_source": "WZ6 nvidia-smi，2026-12-31"
+    }
+  },
+  {
+    "type": "hardware",
+    "record": {
+      "name": "WZ6 GPU 1 · RTX 4090 D",
+      "description": "用于三类算子、两轮候选和 KernelBench L1 #1 实测。",
+      "tags": [
+        "phase3-demo",
+        "WZ6"
+      ],
+      "source": "WZ6 实机盘点及 Phase 3 容器验收",
+      "id": "hardware_wz6_gpu_1",
+      "validation_status": "unverified",
+      "created_at": "2026-12-31T07:15:53.463227Z",
+      "updated_at": "2026-12-31T07:15:53.463227Z",
+      "vendor": "NVIDIA",
+      "model": "GeForce RTX 4090 D",
+      "device_type": "GPU",
+      "architecture": "Ada Lovelace",
+      "memory_capacity_gb": 24.0,
+      "compute_capability": "8.9",
+      "software_stack": {
+        "gpu_index": 1,
+        "pci_bus_id": "00000000:B1:00.0",
+        "driver_version": "620.73.04",
+        "reported_memory_mib": 24564,
+        "image_cuda": "12.9",
+        "torch": "2.8.0+cu129",
+        "triton": "3.4.0"
+      },
+      "specification_source": "WZ6 nvidia-smi，2026-12-31"
+    }
+  },
+  {
+    "type": "kernel",
+    "record": {
+      "name": "向量加法 1031 · Triton",
+      "description": null,
+      "tags": [
+        "phase3-demo",
+        "实测"
+      ],
+      "source": "task:042b6972-e666-4530-8dcb-3a582266d965",
+      "id": "kernel_workbench_042b6972-e666-4530-8dcb-3a582266d965",
+      "validation_status": "performance_verified",
+      "created_at": "2026-12-31T07:07:51.145808Z",
+      "updated_at": "2026-12-31T07:07:51.145808Z",
+      "operator_id": "operator_workbench_vector_add",
+      "language": "triton",
+      "code": "import torch\nimport triton\nimport triton.language as tl\n\n\n@triton.jit\ndef _vector_add(a, b, out, n, stride_a, stride_b, BLOCK_SIZE: tl.constexpr):\n    offsets = tl.program_id(0) * BLOCK_SIZE + tl.arange(0, BLOCK_SIZE)\n    mask = offsets < n\n    x = tl.load(a + offsets * stride_a, mask=mask, other=0.0)\n    y = tl.load(b + offsets * stride_b, mask=mask, other=0.0)\n    tl.store(out + offsets, x + y, mask=mask)\n\n\ndef launch(a, b):\n    n = a.numel()\n    out = torch.empty((n,), device=a.device, dtype=a.dtype)\n    if n:\n        block_size = 256\n        _vector_add[(triton.cdiv(n, block_size),)](\n            a, b, out, n, a.stride(0), b.stride(0), BLOCK_SIZE=block_size\n        )\n    return out",
+      "framework": "PyTorch",
+      "supported_dtypes": [
+        "float32"
+      ],
+      "supported_shapes": [
+        [
+          1031
+        ]
+      ],
+      "launch_config": {},
+      "hardware_ids": [
+        "hardware_wz6_gpu_1"
+      ],
+      "correctness_passed": true,
+      "performance_metrics": {
+        "latency_ms": 0.03553760051727295,
+        "baseline_ms": 0.007972799986600877,
+        "speedup": 0.22434829224684766,
+        "trials": 5,
+        "throughput": 0.029011525398257697,
+        "throughput_unit": "Gelem/s",
+        "peak_allocated_bytes": 4608,
+        "baseline_peak_allocated_bytes": 4608,
+        "max_abs_error": 0.0,
+        "measurement_method": "cuda_events",
+        "warmup_launches": 5,
+        "timed_batches": 5,
+        "launches_per_batch": 20,
+        "includes_compile_or_transfer": false,
+        "environment": {
+          "device_name": "NVIDIA GeForce RTX 4090 D",
+          "compute_capability": "8.9",
+          "torch_version": "2.8.0+cu129",
+          "triton_version": "3.4.0",
+          "cuda_version": "12.9",
+          "image": "docker.1ms.run/pytorch/pytorch:2.8.0-cuda12.9-cudnn9-devel",
+          "device_selector": "1"
+        },
+        "kernelbench_case": null,
+        "kernelbench_revision": null
+      }
+    }
+  },
+  {
+    "type": "kernel",
+    "record": {
+      "name": "ReLU 1031 · Triton",
+      "description": null,
+      "tags": [
+        "phase3-demo",
+        "实测"
+      ],
+      "source": "task:e9301911-c95e-40dd-995e-1110bafe52a0",
+      "id": "kernel_workbench_e9301911-c95e-40dd-995e-1110bafe52a0",
+      "validation_status": "performance_verified",
+      "created_at": "2026-12-31T07:07:04.812442Z",
+      "updated_at": "2026-12-31T07:07:04.812442Z",
+      "operator_id": "operator_workbench_relu",
+      "language": "triton",
+      "code": "import torch\nimport triton\nimport triton.language as tl\n\n\n@triton.jit\ndef _relu_kernel(a, output, n_elements, stride, BLOCK_SIZE: tl.constexpr):\n    offsets = tl.program_id(0) * BLOCK_SIZE + tl.arange(0, BLOCK_SIZE)\n    mask = offsets < n_elements\n    values = tl.load(a + offsets * stride, mask=mask, other=0.0)\n    result = tl.maximum(values, 0.0, propagate_nan=tl.PropagateNan.ALL)\n    tl.store(output + offsets, result, mask=mask)\n\n\ndef launch(a):\n    output = torch.empty(a.shape, dtype=a.dtype, device=a.device)\n    n_elements = a.numel()\n    if n_elements:\n        block_size = 256\n        grid = (triton.cdiv(n_elements, block_size),)\n        _relu_kernel[grid](a, output, n_elements, a.stride(0), BLOCK_SIZE=block_size)\n    return output",
+      "framework": "PyTorch",
+      "supported_dtypes": [
+        "float32"
+      ],
+      "supported_shapes": [
+        [
+          1031
+        ]
+      ],
+      "launch_config": {},
+      "hardware_ids": [
+        "hardware_wz6_gpu_1"
+      ],
+      "correctness_passed": true,
+      "performance_metrics": {
+        "latency_ms": 0.03342719972133636,
+        "baseline_ms": 0.008532799780368805,
+        "speedup": 0.2552651688296335,
+        "trials": 5,
+        "throughput": 0.03084314595882584,
+        "throughput_unit": "Gelem/s",
+        "peak_allocated_bytes": 4608,
+        "baseline_peak_allocated_bytes": 4608,
+        "max_abs_error": 0.0,
+        "measurement_method": "cuda_events",
+        "warmup_launches": 5,
+        "timed_batches": 5,
+        "launches_per_batch": 20,
+        "includes_compile_or_transfer": false,
+        "environment": {
+          "device_name": "NVIDIA GeForce RTX 4090 D",
+          "compute_capability": "8.9",
+          "torch_version": "2.8.0+cu129",
+          "triton_version": "3.4.0",
+          "cuda_version": "12.9",
+          "image": "docker.1ms.run/pytorch/pytorch:2.8.0-cuda12.9-cudnn9-devel",
+          "device_selector": "1"
+        },
+        "kernelbench_case": null,
+        "kernelbench_revision": null
+      }
+    }
+  },
+  {
+    "type": "kernel",
+    "record": {
+      "name": "矩阵乘法 128×64×96 · Triton",
+      "description": null,
+      "tags": [
+        "phase3-demo",
+        "实测"
+      ],
+      "source": "task:02099e96-abad-458d-81e2-9017f91fb2c3",
+      "id": "kernel_workbench_02099e96-abad-458d-81e2-9017f91fb2c3",
+      "validation_status": "performance_verified",
+      "created_at": "2026-12-31T07:03:22.546097Z",
+      "updated_at": "2026-12-31T07:03:22.546097Z",
+      "operator_id": "operator_workbench_matmul",
+      "language": "triton",
+      "code": "import torch\nimport triton\nimport triton.language as tl\n\n\n@triton.jit\ndef _matmul_kernel(\n    a, b, out,\n    M: tl.constexpr, K: tl.constexpr, N: tl.constexpr,\n    stride_am: tl.constexpr, stride_ak: tl.constexpr,\n    stride_bk: tl.constexpr, stride_bn: tl.constexpr,\n    BLOCK_M: tl.constexpr, BLOCK_N: tl.constexpr, BLOCK_K: tl.constexpr,\n):\n    rows = tl.program_id(0) * BLOCK_M + tl.arange(0, BLOCK_M)\n    cols = tl.program_id(1) * BLOCK_N + tl.arange(0, BLOCK_N)\n    offsets_k = tl.arange(0, BLOCK_K)\n    acc = tl.zeros((BLOCK_M, BLOCK_N), dtype=tl.float32)\n\n    for tile in range(tl.cdiv(K, BLOCK_K)):\n        indices = tile * BLOCK_K + offsets_k\n        a_ptrs = a + rows[:, None] * stride_am + indices[None, :] * stride_ak\n        b_ptrs = b + indices[:, None] * stride_bk + cols[None, :] * stride_bn\n\n        if M % BLOCK_M == 0 and K % BLOCK_K == 0:\n            a_tile = tl.load(a_ptrs)\n        else:\n            a_tile = tl.load(\n                a_ptrs,\n                mask=(rows[:, None] < M) & (indices[None, :] < K),\n                other=0.0,\n            )\n\n        if N % BLOCK_N == 0 and K % BLOCK_K == 0:\n            b_tile = tl.load(b_ptrs)\n        else:\n            b_tile = tl.load(\n                b_ptrs,\n                mask=(indices[:, None] < K) & (cols[None, :] < N),\n                other=0.0,\n            )\n\n        acc = tl.dot(a_tile, b_tile, acc, input_precision=\"ieee\")\n\n    out_ptrs = out + rows[:, None] * N + cols[None, :]\n    if M % BLOCK_M == 0 and N % BLOCK_N == 0:\n        tl.store(out_ptrs, acc)\n    else:\n        tl.store(out_ptrs, acc, mask=(rows[:, None] < M) & (cols[None, :] < N))\n\n\ndef launch(a, b):\n    m, k = a.shape\n    n = b.shape[1]\n    out = torch.empty((m, n), device=a.device, dtype=torch.float32)\n    if m == 0 or n == 0:\n        return out\n\n    block_m = 16\n    block_n = 16\n    grid = (triton.cdiv(m, block_m), triton.cdiv(n, block_n))\n    _matmul_kernel[grid](\n        a, b, out,\n        m, k, n,\n        a.stride(0), a.stride(1),\n        b.stride(0), b.stride(1),\n        BLOCK_M=block_m,\n        BLOCK_N=block_n,\n        BLOCK_K=32,\n        num_warps=1,\n        num_stages=1,\n    )\n    return out",
+      "framework": "PyTorch",
+      "supported_dtypes": [
+        "float32"
+      ],
+      "supported_shapes": [
+        [
+          128,
+          64,
+          96
+        ]
+      ],
+      "launch_config": {},
+      "hardware_ids": [
+        "hardware_wz6_gpu_1"
+      ],
+      "correctness_passed": true,
+      "performance_metrics": {
+        "latency_ms": 0.03927040100097656,
+        "baseline_ms": 0.016284799575805663,
+        "speedup": 0.41468381174413516,
+        "trials": 5,
+        "max_abs_error": 1.1444091796875e-05,
+        "measurement_method": "cuda_events",
+        "environment": {
+          "device_name": "NVIDIA GeForce RTX 4090 D",
+          "compute_capability": "8.9",
+          "torch_version": "2.8.0+cu129",
+          "triton_version": "3.4.0",
+          "cuda_version": "12.9",
+          "image": "docker.1ms.run/pytorch/pytorch:2.8.0-cuda12.9-cudnn9-devel",
+          "device_selector": "1"
+        },
+        "kernelbench_case": null
+      }
+    }
+  },
+  {
+    "type": "kernel",
+    "record": {
+      "name": "KernelBench L1 #1 方阵乘法 4096×4096 · Triton",
+      "description": null,
+      "tags": [
+        "phase3-demo",
+        "实测"
+      ],
+      "source": "task:f347546a-641b-4a88-9de5-82ea86b2df4f",
+      "id": "kernel_workbench_f347546a-641b-4a88-9de5-82ea86b2df4f",
+      "validation_status": "performance_verified",
+      "created_at": "2026-12-31T07:10:26.782080Z",
+      "updated_at": "2026-12-31T07:10:26.782080Z",
+      "operator_id": "operator_workbench_matmul",
+      "language": "triton",
+      "code": "import torch\nimport triton\nimport triton.language as tl\n\n\n@triton.jit\ndef _matmul_kernel(\n    a,\n    b,\n    out,\n    m,\n    n,\n    k,\n    stride_am,\n    stride_ak,\n    stride_bk,\n    stride_bn,\n    BLOCK_M: tl.constexpr,\n    BLOCK_N: tl.constexpr,\n    BLOCK_K: tl.constexpr,\n    GROUP_M: tl.constexpr,\n    EVEN_M: tl.constexpr,\n    EVEN_N: tl.constexpr,\n    EVEN_K: tl.constexpr,\n):\n    pid = tl.program_id(0)\n    tiles_m = tl.cdiv(m, BLOCK_M)\n    tiles_n = tl.cdiv(n, BLOCK_N)\n    group_size = GROUP_M * tiles_n\n    first_m = (pid // group_size) * GROUP_M\n    group_m = tl.minimum(tiles_m - first_m, GROUP_M)\n    local_pid = pid % group_size\n    tile_m = first_m + local_pid % group_m\n    tile_n = local_pid // group_m\n\n    rows = tile_m * BLOCK_M + tl.arange(0, BLOCK_M)\n    cols = tile_n * BLOCK_N + tl.arange(0, BLOCK_N)\n    inner = tl.arange(0, BLOCK_K)\n\n    a_ptrs = a + rows[:, None] * stride_am + inner[None, :] * stride_ak\n    b_ptrs = b + inner[:, None] * stride_bk + cols[None, :] * stride_bn\n    acc = tl.zeros((BLOCK_M, BLOCK_N), dtype=tl.float32)\n\n    for tile in range(tl.cdiv(k, BLOCK_K)):\n        if EVEN_M and EVEN_K:\n            a_block = tl.load(a_ptrs)\n        else:\n            a_block = tl.load(\n                a_ptrs,\n                mask=(rows[:, None] < m)\n                & (inner[None, :] < k - tile * BLOCK_K),\n                other=0.0,\n            )\n\n        if EVEN_N and EVEN_K:\n            b_block = tl.load(b_ptrs)\n        else:\n            b_block = tl.load(\n                b_ptrs,\n                mask=(inner[:, None] < k - tile * BLOCK_K)\n                & (cols[None, :] < n),\n                other=0.0,\n            )\n\n        acc = tl.dot(a_block, b_block, acc, input_precision=\"ieee\")\n        a_ptrs += BLOCK_K * stride_ak\n        b_ptrs += BLOCK_K * stride_bk\n\n    out_ptrs = out + rows[:, None] * n + cols[None, :]\n    tl.store(out_ptrs, acc, mask=(rows[:, None] < m) & (cols[None, :] < n))\n\n\ndef launch(a, b):\n    m, k = a.shape\n    b_k, n = b.shape\n    if k != b_k:\n        raise ValueError(\"The inner matrix dimensions must match\")\n\n    out = torch.empty((m, n), device=a.device, dtype=torch.float32)\n    if m == 0 or n == 0:\n        return out\n\n    block_m = 128 if m >= 128 else 64\n    block_n = 128 if n >= 128 else 64\n    block_k = 16\n    grid = (triton.cdiv(m, block_m) * triton.cdiv(n, block_n),)\n\n    _matmul_kernel[grid](\n        a,\n        b,\n        out,\n        m,\n        n,\n        k,\n        a.stride(0),\n        a.stride(1),\n        b.stride(0),\n        b.stride(1),\n        BLOCK_M=block_m,\n        BLOCK_N=block_n,\n        BLOCK_K=block_k,\n        GROUP_M=8,\n        EVEN_M=m % block_m == 0,\n        EVEN_N=n % block_n == 0,\n        EVEN_K=k % block_k == 0,\n        num_warps=8 if block_m * block_n > 4096 else 4,\n        num_stages=3,\n    )\n    return out",
+      "framework": "PyTorch",
+      "supported_dtypes": [
+        "float32"
+      ],
+      "supported_shapes": [
+        [
+          4096,
+          4096,
+          4096
+        ]
+      ],
+      "launch_config": {},
+      "hardware_ids": [
+        "hardware_wz6_gpu_1"
+      ],
+      "correctness_passed": true,
+      "performance_metrics": {
+        "latency_ms": 3.3674320220947265,
+        "baseline_ms": 3.017625617980957,
+        "speedup": 0.8961207229073711,
+        "trials": 5,
+        "throughput": 40814.173105862865,
+        "throughput_unit": "GFLOP/s",
+        "peak_allocated_bytes": 67108864,
+        "baseline_peak_allocated_bytes": 67108864,
+        "max_abs_error": 0.0,
+        "measurement_method": "cuda_events",
+        "warmup_launches": 5,
+        "timed_batches": 5,
+        "launches_per_batch": 20,
+        "includes_compile_or_transfer": false,
+        "environment": {
+          "device_name": "NVIDIA GeForce RTX 4090 D",
+          "compute_capability": "8.9",
+          "torch_version": "2.8.0+cu129",
+          "triton_version": "3.4.0",
+          "cuda_version": "12.9",
+          "image": "docker.1ms.run/pytorch/pytorch:2.8.0-cuda12.9-cudnn9-devel",
+          "device_selector": "1"
+        },
+        "kernelbench_case": "1_Square_matrix_multiplication_.py",
+        "kernelbench_revision": "423217d9fda91e0c2d67e4a43bf62f96f6d104f1"
+      }
+    }
+  },
+  {
+    "type": "experience",
+    "record": {
+      "name": "向量加法 1031 · 两轮对比",
+      "description": null,
+      "tags": [
+        "phase3-demo",
+        "PyTorch 对照"
+      ],
+      "source": "task:042b6972-e666-4530-8dcb-3a582266d965",
+      "id": "experience_workbench_042b6972-e666-4530-8dcb-3a582266d965",
+      "validation_status": "unverified",
+      "created_at": "2026-12-31T07:07:51.145808Z",
+      "updated_at": "2026-12-31T07:07:51.145808Z",
+      "operator_id": "operator_workbench_vector_add",
+      "kernel_id": "kernel_workbench_042b6972-e666-4530-8dcb-3a582266d965",
+      "hardware_id": "hardware_wz6_gpu_1",
+      "optimization_method": "基于正确性和实测性能反馈再次生成",
+      "conditions": {
+        "shape": [
+          1031
+        ],
+        "dtype": "float32"
+      },
+      "before_metrics": {
+        "round": 1,
+        "passed": true,
+        "trials": 5,
+        "max_abs_error": 0.0,
+        "latency_ms": 0.03553760051727295,
+        "baseline_ms": 0.007972799986600877,
+        "speedup": 0.22434829224684766,
+        "throughput": 0.029011525398257697,
+        "throughput_unit": "Gelem/s",
+        "peak_allocated_bytes": 4608,
+        "baseline_peak_allocated_bytes": 4608,
+        "expected_sample": [
+          0.564994215965271,
+          -1.9850642681121826,
+          0.6832225322723389,
+          1.6299365758895874,
+          -0.5087055563926697,
+          1.3110003471374512,
+          -0.26305490732192993,
+          -2.653399705886841
+        ],
+        "actual_sample": [
+          0.564994215965271,
+          -1.9850642681121826,
+          0.6832225322723389,
+          1.6299365758895874,
+          -0.5087055563926697,
+          1.3110003471374512,
+          -0.26305490732192993,
+          -2.653399705886841
+        ],
+        "error": null
+      },
+      "after_metrics": {
+        "latency_ms": 0.03553760051727295,
+        "baseline_ms": 0.007972799986600877,
+        "speedup": 0.22434829224684766,
+        "trials": 5,
+        "throughput": 0.029011525398257697,
+        "throughput_unit": "Gelem/s",
+        "peak_allocated_bytes": 4608,
+        "baseline_peak_allocated_bytes": 4608,
+        "max_abs_error": 0.0,
+        "measurement_method": "cuda_events",
+        "warmup_launches": 5,
+        "timed_batches": 5,
+        "launches_per_batch": 20,
+        "includes_compile_or_transfer": false,
+        "environment": {
+          "device_name": "NVIDIA GeForce RTX 4090 D",
+          "compute_capability": "8.9",
+          "torch_version": "2.8.0+cu129",
+          "triton_version": "3.4.0",
+          "cuda_version": "12.9",
+          "image": "docker.1ms.run/pytorch/pytorch:2.8.0-cuda12.9-cudnn9-devel",
+          "device_selector": "1"
+        },
+        "kernelbench_case": null,
+        "kernelbench_revision": null
+      },
+      "conclusion": "采用第 1 轮，实测相对 PyTorch 为 0.224×。",
+      "evidence": "task:042b6972-e666-4530-8dcb-3a582266d965"
+    }
+  },
+  {
+    "type": "experience",
+    "record": {
+      "name": "ReLU 1031 · 两轮对比",
+      "description": null,
+      "tags": [
+        "phase3-demo",
+        "PyTorch 对照"
+      ],
+      "source": "task:e9301911-c95e-40dd-995e-1110bafe52a0",
+      "id": "experience_workbench_e9301911-c95e-40dd-995e-1110bafe52a0",
+      "validation_status": "unverified",
+      "created_at": "2026-12-31T07:07:04.812442Z",
+      "updated_at": "2026-12-31T07:07:04.812442Z",
+      "operator_id": "operator_workbench_relu",
+      "kernel_id": "kernel_workbench_e9301911-c95e-40dd-995e-1110bafe52a0",
+      "hardware_id": "hardware_wz6_gpu_1",
+      "optimization_method": "基于正确性和实测性能反馈再次生成",
+      "conditions": {
+        "shape": [
+          1031
+        ],
+        "dtype": "float32"
+      },
+      "before_metrics": {
+        "round": 1,
+        "passed": true,
+        "trials": 5,
+        "max_abs_error": 0.0,
+        "latency_ms": 0.03342719972133636,
+        "baseline_ms": 0.008532799780368805,
+        "speedup": 0.2552651688296335,
+        "throughput": 0.03084314595882584,
+        "throughput_unit": "Gelem/s",
+        "peak_allocated_bytes": 4608,
+        "baseline_peak_allocated_bytes": 4608,
+        "expected_sample": [
+          0.6048895716667175,
+          0.0,
+          0.0,
+          1.0822172164916992,
+          0.03327898308634758,
+          0.8683081269264221,
+          0.0,
+          0.0
+        ],
+        "actual_sample": [
+          0.6048895716667175,
+          0.0,
+          0.0,
+          1.0822172164916992,
+          0.03327898308634758,
+          0.8683081269264221,
+          0.0,
+          0.0
+        ],
+        "error": null
+      },
+      "after_metrics": {
+        "latency_ms": 0.03342719972133636,
+        "baseline_ms": 0.008532799780368805,
+        "speedup": 0.2552651688296335,
+        "trials": 5,
+        "throughput": 0.03084314595882584,
+        "throughput_unit": "Gelem/s",
+        "peak_allocated_bytes": 4608,
+        "baseline_peak_allocated_bytes": 4608,
+        "max_abs_error": 0.0,
+        "measurement_method": "cuda_events",
+        "warmup_launches": 5,
+        "timed_batches": 5,
+        "launches_per_batch": 20,
+        "includes_compile_or_transfer": false,
+        "environment": {
+          "device_name": "NVIDIA GeForce RTX 4090 D",
+          "compute_capability": "8.9",
+          "torch_version": "2.8.0+cu129",
+          "triton_version": "3.4.0",
+          "cuda_version": "12.9",
+          "image": "docker.1ms.run/pytorch/pytorch:2.8.0-cuda12.9-cudnn9-devel",
+          "device_selector": "1"
+        },
+        "kernelbench_case": null,
+        "kernelbench_revision": null
+      },
+      "conclusion": "采用第 1 轮，实测相对 PyTorch 为 0.255×。",
+      "evidence": "task:e9301911-c95e-40dd-995e-1110bafe52a0"
+    }
+  },
+  {
+    "type": "experience",
+    "record": {
+      "name": "矩阵乘法 128×64×96 · 两轮对比",
+      "description": null,
+      "tags": [
+        "phase3-demo",
+        "PyTorch 对照"
+      ],
+      "source": "task:02099e96-abad-458d-81e2-9017f91fb2c3",
+      "id": "experience_workbench_02099e96-abad-458d-81e2-9017f91fb2c3",
+      "validation_status": "unverified",
+      "created_at": "2026-12-31T07:03:22.546097Z",
+      "updated_at": "2026-12-31T07:03:22.546097Z",
+      "operator_id": "operator_workbench_matmul",
+      "kernel_id": "kernel_workbench_02099e96-abad-458d-81e2-9017f91fb2c3",
+      "hardware_id": "hardware_wz6_gpu_1",
+      "optimization_method": "基于正确性和实测性能反馈再次生成",
+      "conditions": {
+        "shape": [
+          128,
+          64,
+          96
+        ],
+        "dtype": "float32"
+      },
+      "before_metrics": {
+        "round": 1,
+        "passed": true,
+        "trials": 5,
+        "max_abs_error": 1.1444091796875e-05,
+        "latency_ms": 0.045363199710845944,
+        "baseline_ms": 0.015411199629306793,
+        "speedup": 0.33972911363265473,
+        "error": null
+      },
+      "after_metrics": {
+        "latency_ms": 0.03927040100097656,
+        "baseline_ms": 0.016284799575805663,
+        "speedup": 0.41468381174413516,
+        "trials": 5,
+        "max_abs_error": 1.1444091796875e-05,
+        "measurement_method": "cuda_events",
+        "environment": {
+          "device_name": "NVIDIA GeForce RTX 4090 D",
+          "compute_capability": "8.9",
+          "torch_version": "2.8.0+cu129",
+          "triton_version": "3.4.0",
+          "cuda_version": "12.9",
+          "image": "docker.1ms.run/pytorch/pytorch:2.8.0-cuda12.9-cudnn9-devel",
+          "device_selector": "1"
+        },
+        "kernelbench_case": null
+      },
+      "conclusion": "采用第 2 轮，实测相对 PyTorch 为 0.415×。",
+      "evidence": "task:02099e96-abad-458d-81e2-9017f91fb2c3"
+    }
+  },
+  {
+    "type": "experience",
+    "record": {
+      "name": "KernelBench L1 #1 方阵乘法 4096×4096 · 两轮对比",
+      "description": null,
+      "tags": [
+        "phase3-demo",
+        "PyTorch 对照"
+      ],
+      "source": "task:f347546a-641b-4a88-9de5-82ea86b2df4f",
+      "id": "experience_workbench_f347546a-641b-4a88-9de5-82ea86b2df4f",
+      "validation_status": "unverified",
+      "created_at": "2026-12-31T07:10:26.782080Z",
+      "updated_at": "2026-12-31T07:10:26.782080Z",
+      "operator_id": "operator_workbench_matmul",
+      "kernel_id": "kernel_workbench_f347546a-641b-4a88-9de5-82ea86b2df4f",
+      "hardware_id": "hardware_wz6_gpu_1",
+      "optimization_method": "基于正确性和实测性能反馈再次生成",
+      "conditions": {
+        "shape": [
+          4096,
+          4096,
+          4096
+        ],
+        "dtype": "float32"
+      },
+      "before_metrics": {
+        "round": 1,
+        "passed": true,
+        "trials": 5,
+        "max_abs_error": 0.0,
+        "latency_ms": 3.3674320220947265,
+        "baseline_ms": 3.017625617980957,
+        "speedup": 0.8961207229073711,
+        "throughput": 40814.173105862865,
+        "throughput_unit": "GFLOP/s",
+        "peak_allocated_bytes": 67108864,
+        "baseline_peak_allocated_bytes": 67108864,
+        "expected_sample": [
+          1019.574462890625,
+          1018.838134765625,
+          1026.0020751953125,
+          1034.36572265625,
+          1012.6660766601562,
+          1009.5360107421875,
+          1034.6007080078125,
+          1007.5325317382812
+        ],
+        "actual_sample": [
+          1019.574462890625,
+          1018.838134765625,
+          1026.0020751953125,
+          1034.36572265625,
+          1012.6660766601562,
+          1009.5360107421875,
+          1034.6007080078125,
+          1007.5325317382812
+        ],
+        "error": null
+      },
+      "after_metrics": {
+        "latency_ms": 3.3674320220947265,
+        "baseline_ms": 3.017625617980957,
+        "speedup": 0.8961207229073711,
+        "trials": 5,
+        "throughput": 40814.173105862865,
+        "throughput_unit": "GFLOP/s",
+        "peak_allocated_bytes": 67108864,
+        "baseline_peak_allocated_bytes": 67108864,
+        "max_abs_error": 0.0,
+        "measurement_method": "cuda_events",
+        "warmup_launches": 5,
+        "timed_batches": 5,
+        "launches_per_batch": 20,
+        "includes_compile_or_transfer": false,
+        "environment": {
+          "device_name": "NVIDIA GeForce RTX 4090 D",
+          "compute_capability": "8.9",
+          "torch_version": "2.8.0+cu129",
+          "triton_version": "3.4.0",
+          "cuda_version": "12.9",
+          "image": "docker.1ms.run/pytorch/pytorch:2.8.0-cuda12.9-cudnn9-devel",
+          "device_selector": "1"
+        },
+        "kernelbench_case": "1_Square_matrix_multiplication_.py",
+        "kernelbench_revision": "423217d9fda91e0c2d67e4a43bf62f96f6d104f1"
+      },
+      "conclusion": "采用第 1 轮，实测相对 PyTorch 为 0.896×。",
+      "evidence": "task:f347546a-641b-4a88-9de5-82ea86b2df4f"
+    }
+  },
+  {
+    "type": "failure",
+    "record": {
+      "name": "WZ6 GPU 0 · 执行容器超时",
+      "description": null,
+      "tags": [
+        "phase3-demo",
+        "失败证据"
+      ],
+      "source": "task:8c602e73-2c6f-471a-b35d-0af5bc50c574",
+      "id": "failure_demo_wz6_timeout",
+      "validation_status": "unverified",
+      "created_at": "2026-12-31T07:15:53.463227Z",
+      "updated_at": "2026-12-31T07:15:53.463227Z",
+      "operator_id": "operator_workbench_vector_add",
+      "kernel_id": null,
+      "hardware_id": "hardware_wz6_gpu_0",
+      "failure_stage": "execution",
+      "error_code": "GPU_EXECUTION_ERROR",
+      "error_message": "真实 HTTP 验收时，GPU worker 输出结果后，容器未在等待时限内退出。",
+      "context": {
+        "shape": [
+          1024
+        ],
+        "dtype": "float32",
+        "container": "kernel-agent-120be3f4957a4d13bfe7b862218b6b5e",
+        "evidence": "GPU 容器日志有结果，后端返回 execution_failed。"
+      },
+      "possible_cause": null,
+      "resolution": "WZ6 恢复后改用空闲 GPU 1，重新提交后通过。",
+      "resolved": true
+    }
+  },
+  {
+    "type": "failure",
+    "record": {
+      "name": "源码入口检查 · 缺少 launch",
+      "description": null,
+      "tags": [
+        "phase3-demo",
+        "失败证据"
+      ],
+      "source": "2026-12-31 本地故障复测 · agent.llm_generator._has_triton_entry",
+      "id": "failure_demo_missing_launch",
+      "validation_status": "unverified",
+      "created_at": "2026-12-31T07:15:53.463227Z",
+      "updated_at": "2026-12-31T07:15:53.463227Z",
+      "operator_id": "operator_workbench_vector_add",
+      "kernel_id": null,
+      "hardware_id": null,
+      "failure_stage": "generation",
+      "error_code": "MISSING_TRITON_ENTRY",
+      "error_message": "本地复测时，带有 @triton.jit 但缺少 launch 的源码被检查器拒绝。",
+      "context": {
+        "test_kind": "local_fault_check",
+        "source_code": "import triton\n@triton.jit\ndef kernel(): pass\n",
+        "accepted": false
+      },
+      "possible_cause": null,
+      "resolution": "模型输出须同时包含 @triton.jit 内核和 launch 入口。",
+      "resolved": false
+    }
+  },
+  {
+    "type": "failure",
+    "record": {
+      "name": "正确性检查 · 向量加法被替换成减法",
+      "description": null,
+      "tags": [
+        "phase3-demo",
+        "失败证据"
+      ],
+      "source": "2026-12-31 本地故障复测 · evaluator.correctness.evaluate",
+      "id": "failure_demo_wrong_operation",
+      "validation_status": "unverified",
+      "created_at": "2026-12-31T07:15:53.463227Z",
+      "updated_at": "2026-12-31T07:15:53.463227Z",
+      "operator_id": "operator_workbench_vector_add",
+      "kernel_id": null,
+      "hardware_id": null,
+      "failure_stage": "correctness",
+      "error_code": "OUTSIDE_TOLERANCE",
+      "error_message": "本地复测故意提交减法结果，最大绝对误差为 10，超过 0.0001 的容差。",
+      "context": {
+        "test_kind": "local_fault_check",
+        "shape": [
+          4
+        ],
+        "dtype": "float32",
+        "inputs": {
+          "a": [
+            1.0,
+            -2.0,
+            3.0,
+            4.0
+          ],
+          "b": [
+            2.0,
+            3.0,
+            -1.0,
+            5.0
+          ]
+        },
+        "evaluation": {
+          "passed": false,
+          "expected": [
+            3.0,
+            1.0,
+            2.0,
+            9.0
+          ],
+          "actual": [
+            -1.0,
+            -5.0,
+            4.0,
+            -1.0
+          ],
+          "max_abs_error": 10.0,
+          "tolerance": 0.0001,
+          "message": "结果超出容差"
+        }
+      },
+      "possible_cause": null,
+      "resolution": "按算子定义重新生成代码，正确性通过后才记录性能。",
+      "resolved": false
+    }
+  }
+]

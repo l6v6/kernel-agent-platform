@@ -74,6 +74,20 @@ class SQLiteKnowledgeRepository:
                 self._links(con, record)
         return json.loads(self._json(record))
 
+    def save_experiment(self, records):
+        """Publish a complete set of linked, backend-generated experiment records."""
+        with closing(self._connect()) as con, con:
+            for kind, record in records:
+                table = self._table(kind)
+                cols = {"id": record["id"], "data": self._json(record), **self._columns(kind, record)}
+                placeholders = ", ".join("?" for _ in cols)
+                inserted = con.execute(
+                    f"INSERT INTO {table} ({', '.join(cols)}) VALUES ({placeholders}) "
+                    "ON CONFLICT(id) DO NOTHING", tuple(cols.values()),
+                )
+                if kind == "kernel" and inserted.rowcount:
+                    self._links(con, record)
+
     def get_knowledge(self, knowledge_type, record_id):
         table = self._table(knowledge_type)
         with closing(self._connect()) as con:

@@ -12,13 +12,15 @@ from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 from agent.generator import generate
 from backend.knowledge_manager import KnowledgeManager
+from backend.kernel_workbench import KernelWorkbench
 from backend.knowledge_routes import create_knowledge_router
 from backend.routes import create_router
 from backend.task_manager import TaskManager
-from evaluator.benchmark import measure
+from evaluator.benchmark import measure, measure_gpu
 from evaluator.correctness import evaluate
 from evaluator.ground_truth import compute_expected
 from executor.runner import run
@@ -63,22 +65,30 @@ def create_app(repository=None, knowledge_repository=None):
         if injected_path:
             database_path = Path(injected_path)
 
+    mode = os.getenv("KERNEL_AGENT_MODE", "mock").strip().lower()
+    if mode == "mock":
+        generator, executor, benchmark = generate, run, measure
+    elif mode == "real":
+        from agent.llm_generator import create_llm_generator
+        from executor.docker_gpu import GPUConfig, DockerGPUExecutor
+
+        generator = create_llm_generator()
+        executor = DockerGPUExecutor(GPUConfig.from_env())
+        benchmark = measure_gpu
+    else:
+        raise ValueError("KERNEL_AGENT_MODE must be mock or real")
+
     task_manager = TaskManager(
-        generator=generate,
-        executor=run,
+        generator=generator,
+        executor=executor,
         ground_truth=compute_expected,
         evaluator=evaluate,
-        benchmark=measure,
+        benchmark=benchmark,
         repository=repository,
     )
 
     app.state.task_manager = task_manager
     app.state.repository = repository
-    app.include_router(
-        create_router(task_manager),
-        prefix="/api",
-        tags=["Tasks"],
-    )
 
     # Storage is developed in parallel. Until its repository module exists,
     # Phase 1 remains runnable and tests may inject an in-memory repository.
@@ -99,6 +109,12 @@ def create_app(repository=None, knowledge_repository=None):
             prefix="/api",
         )
 
+    workbench = None
+    if mode == "real" and knowledge_repository is not None:
+        workbench = KernelWorkbench(task_manager, app.state.knowledge_manager, os.getenv("KERNELBENCH_DIR"))
+    app.include_router(create_router(task_manager, workbench), prefix="/api", tags=["Tasks"])
+    frontend = Path(__file__).resolve().parents[1] / "frontend"
+    app.mount("/", StaticFiles(directory=frontend, html=True), name="frontend")
     return app
 
 

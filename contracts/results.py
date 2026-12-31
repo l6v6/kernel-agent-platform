@@ -67,6 +67,18 @@ class GenerationResult(ContractModel):
         return self
 
 
+class GPUEnvironment(ContractModel):
+    """Device and runtime reported by the GPU worker."""
+
+    device_name: str = Field(min_length=1, max_length=128)
+    compute_capability: str = Field(pattern=r"^\d+\.\d+$")
+    torch_version: str = Field(min_length=1, max_length=64)
+    triton_version: str = Field(min_length=1, max_length=64)
+    cuda_version: str = Field(min_length=1, max_length=64)
+    image: str = Field(min_length=1, max_length=512)
+    device_selector: str = Field(min_length=1, max_length=128)
+
+
 class ExecutionResult(ContractModel):
     """
     Result returned by the executor module.
@@ -80,6 +92,13 @@ class ExecutionResult(ContractModel):
         default=None,
         description="Actual execution output",
     )
+
+    gpu_latency_ms: float | None = Field(
+        default=None, ge=0, allow_inf_nan=False,
+        description="CUDA event timing from the GPU worker, when available",
+    )
+
+    gpu_environment: GPUEnvironment | None = None
 
     error: ErrorInfo | None = Field(
         default=None,
@@ -107,6 +126,9 @@ class ExecutionResult(ContractModel):
             raise ValueError(
                 "Failed execution cannot contain output"
             )
+
+        if not self.success and (self.gpu_latency_ms is not None or self.gpu_environment is not None):
+            raise ValueError("Failed execution cannot contain GPU measurement data")
 
         return self
 
@@ -170,6 +192,36 @@ class BenchmarkResult(ContractModel):
         description="Additional information",
     )
 
+    gpu_environment: GPUEnvironment | None = None
+
+
+class CandidateResult(ContractModel):
+    round: int = Field(ge=1, le=2)
+    code: str | None = None
+    passed: bool = False
+    trials: int = Field(default=0, ge=0, le=5)
+    max_abs_error: float | None = Field(default=None, ge=0, allow_inf_nan=False)
+    latency_ms: float | None = Field(default=None, gt=0, allow_inf_nan=False)
+    baseline_ms: float | None = Field(default=None, gt=0, allow_inf_nan=False)
+    speedup: float | None = Field(default=None, gt=0, allow_inf_nan=False)
+    throughput: float | None = Field(default=None, gt=0, allow_inf_nan=False)
+    throughput_unit: str | None = None
+    peak_allocated_bytes: int | None = Field(default=None, ge=0)
+    baseline_peak_allocated_bytes: int | None = Field(default=None, ge=0)
+    expected_sample: list[float] = Field(default_factory=list, max_length=8)
+    actual_sample: list[float] = Field(default_factory=list, max_length=8)
+    error: str | None = None
+
+
+class WorkbenchResult(ContractModel):
+    references: list[str] = Field(default_factory=list)
+    candidates: list[CandidateResult] = Field(default_factory=list)
+    winner: int | None = None
+    knowledge_id: str | None = None
+    experience_id: str | None = None
+    failure_ids: list[str] = Field(default_factory=list)
+    knowledge_error: str | None = None
+
 
 class TaskResult(ContractModel):
     """
@@ -202,3 +254,5 @@ class TaskResult(ContractModel):
         default=None,
         description="Performance measurement result",
     )
+
+    workbench: WorkbenchResult | None = None

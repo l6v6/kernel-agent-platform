@@ -57,6 +57,11 @@ class TaskCreate(ContractModel):
         return value
 
 
+class TaskProgress(ContractModel):
+    status: TaskStatus
+    recorded_at: datetime
+
+
 class Task(TaskCreate):
     """
     Complete task information managed by the backend.
@@ -86,6 +91,11 @@ class Task(TaskCreate):
         default_factory=lambda: datetime.now(timezone.utc),
         description="Last update time",
     )
+
+    progress: list[TaskProgress] = Field(default_factory=list)
+    prompt: str | None = None
+    kernelbench_case: str | None = None
+    kernelbench_revision: str | None = None
 
 
 class TestCase(ContractModel):
