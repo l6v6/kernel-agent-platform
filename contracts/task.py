@@ -57,6 +57,11 @@ class TaskCreate(ContractModel):
         return value
 
 
+class TaskProgress(ContractModel):
+    status: TaskStatus
+    recorded_at: datetime
+
+
 class Task(TaskCreate):
     """
     Complete task information managed by the backend.
@@ -87,11 +92,17 @@ class Task(TaskCreate):
         description="Last update time",
     )
 
+    progress: list[TaskProgress] = Field(default_factory=list)
+    prompt: str | None = None
+    kernelbench_case: str | None = None
+    kernelbench_revision: str | None = None
+
 
 class TestCase(ContractModel):
     """
     Test case used by the executor and evaluator.
     """
+    __test__ = False
 
     case_id: str = Field(
         min_length=1,
@@ -111,3 +122,5 @@ class TestCase(ContractModel):
         ge=0,
         description="Allowed floating-point error",
     )
+
+   

@@ -30,9 +30,12 @@ class TaskStatus(str, Enum):
 
     PENDING = "pending"
     GENERATING = "generating"
+    RETRIEVING = "retrieving"
     GENERATED = "generated"
     RUNNING = "running"
     EVALUATING = "evaluating"
+    OPTIMIZING = "optimizing"
+    PUBLISHING = "publishing"
     COMPLETED = "completed"
     FAILED = "failed"
 
