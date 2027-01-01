@@ -109,8 +109,15 @@ def test_ssh_gpu_timeout_cleans_up_on_same_host(monkeypatch):
 def test_gpu_worker_protocol_and_timeout(monkeypatch):
     executor = DockerGPUExecutor(GPUConfig("approved-image", "0"))
     generation = GenerationResult(success=True, code="source", language="triton")
+    started = []
+
     def fake_run(command, **kwargs):
+        if command[1:3] == ["rm", "-f"]:
+            assert command[-1] == started[0]
+            raise subprocess.TimeoutExpired(command, 15)
         assert "--network" in command and "none" in command
+        assert "--rm" not in command
+        started.append(command[command.index("--name") + 1])
         assert json.loads(kwargs["input"])["code"] == "source"
         return subprocess.CompletedProcess(command, 0, GPU_RESPONSE, "")
     monkeypatch.setattr("executor.docker_gpu.subprocess.run", fake_run)

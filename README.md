@@ -10,7 +10,7 @@
 
 ## Phase 3 真实模型与 GPU
 
-默认使用 Mock。真实模式提供网页算子工作台，支持以提示词提交 `float32` 向量加法、ReLU、矩阵乘法和 KernelBench L1 #1。后端使用已登录的 Codex 或兼容 API 生成 Triton 源码，通过 Docker 在 GPU 上完成 PyTorch 对照、候选迭代和验证结果回写。用 Uvicorn 在本机启动后，打开后端地址的根路径即可使用网页。配置、联调和验收记录见 `docs/phase3-local-setup.md`。
+默认使用 Mock。真实模式提供网页算子工作台，支持向量加法、向量逐元素乘法、ReLU、矩阵乘法、按行求和、Softmax 和融合 SiLU 乘法，数据类型可选 FP32、FP16 或 BF16。也可提交使用官方 FP32 输入的 KernelBench L1 #1。后端使用已登录的 Codex 或兼容 API 生成 Triton 源码，通过 Docker 在 GPU 上完成 PyTorch 对照、候选迭代和验证结果回写。网页展示各步动态和实际引用的知识记录。用 Uvicorn 在本机启动后，打开后端地址的根路径即可使用。配置、联调和验收记录见 `docs/phase3-local-setup.md`。
 
 基于大语言模型的 GPU 算子自动生成与测试平台。
 

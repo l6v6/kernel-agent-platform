@@ -60,21 +60,21 @@ def create_router(task_manager, workbench=None):
     @router.post("/workbench/interpret")
     def interpret_prompt(request: PromptRequest):
         try:
-            operator, shape, case = parse_prompt(request.prompt)
+            operator, shape, case, dtype = parse_prompt(request.prompt)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from None
-        return {"operator": operator, "shape": shape, "dtype": "float32", "kernelbench_case": case}
+        return {"operator": operator, "shape": shape, "dtype": dtype, "kernelbench_case": case}
 
     @router.post("/workbench/submit", status_code=202)
     def submit_prompt(request: PromptRequest, background: BackgroundTasks):
         if workbench is None:
             raise HTTPException(status_code=503, detail="请使用真实模型和 GPU 模式启动算子工作台。")
         try:
-            operator, shape, case = parse_prompt(request.prompt)
+            operator, shape, case, dtype = parse_prompt(request.prompt)
             reference, revision = workbench.reference(case)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from None
-        task = task_manager.queue_task(TaskCreate(operator=operator, shape=shape), prompt=request.prompt,
+        task = task_manager.queue_task(TaskCreate(operator=operator, shape=shape, dtype=dtype), prompt=request.prompt,
                                        kernelbench_case=case, kernelbench_revision=revision)
         background.add_task(workbench.run, task, reference)
         return {"task_id": task.task_id}

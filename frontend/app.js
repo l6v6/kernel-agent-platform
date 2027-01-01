@@ -15,6 +15,38 @@ const previousPageButton = document.querySelector("#previous-page");
 const nextPageButton = document.querySelector("#next-page");
 const pipeline = document.querySelector("#task-progress");
 const pipelineStatus = document.querySelector("#pipeline-status");
+const statusLabels = {
+  pending: "等待执行", retrieving: "检索知识", generating: "生成代码", generated: "代码已生成",
+  running: "GPU 执行与评测", evaluating: "核对评测结果", optimizing: "根据反馈优化",
+  publishing: "写入知识库", completed: "已完成", failed: "失败",
+};
+const failureLabels = {
+  generation_failed: "代码生成", execution_failed: "执行或编译", evaluation_failed: "正确性评测",
+};
+const operatorLabels = {
+  vector_add: "向量加法", vector_mul: "向量逐元素乘法", relu: "ReLU",
+  matmul: "矩阵乘法", row_sum: "按行求和", softmax: "Softmax",
+  fused_silu_mul: "融合 SiLU 乘法",
+};
+const dtypeLabels = { float32: "FP32", float16: "FP16", bfloat16: "BF16" };
+const referenceLabels = { kernel: "已验证 Kernel", experience: "优化经验", failure: "失败案例" };
+const measurementLabels = { cuda_events: "CUDA 事件计时", mock: "模拟计时" };
+const diagnosticLabels = {
+  "Output shape, dtype, or device mismatch.": "输出的形状、数据类型或设备与 PyTorch 不一致。",
+  "Non-finite output.": "输出包含无穷大或无效数值。",
+  "Input was modified.": "候选代码修改了原始输入。",
+  "Output differs from PyTorch reference.": "输出与 PyTorch 参考结果的差异超出容差。",
+  "GPU execution timed out; check the named container on the host.": "GPU 执行超时，请检查服务器上的任务容器。",
+  "GPU container failed. Check Docker, image and GPU availability.": "GPU 容器运行失败，请检查 Docker、镜像和设备。",
+  "Invalid GPU worker response.": "GPU 返回的报文无法识别。",
+  "Codex generation timed out.": "Codex 生成代码超时。",
+  "Codex launcher was not found on PATH.": "系统找不到 Codex 启动器。",
+};
+const statusLabel = (status) => statusLabels[status] || "未知状态";
+const dtypeLabel = (dtype) => dtypeLabels[dtype] || dtype;
+for (const option of statusFilter.options) {
+  if (option.value) option.textContent = statusLabel(option.value);
+}
 const stages = [
   { key: "pending", label: "接收任务" },
   { key: "generating", label: "生成 Triton" },
@@ -32,9 +64,13 @@ const terminal = new Set(["completed", "failed"]);
 let currentTaskId = null;
 let currentOffset = 0;
 let currentTotal = 0;
+let listRequest = 0;
 let watchVersion = 0;
 let candidateSignature = null;
 let candidateTaskId = null;
+let activityTaskId = null;
+let activityCount = 0;
+let referenceSignature = null;
 
 function setMessage(message, isError = false) {
   formMessage.textContent = message;
@@ -43,8 +79,15 @@ function setMessage(message, isError = false) {
 
 function showError(targetId, error) {
   const target = document.querySelector(`#${targetId}`);
-  target.textContent = error ? `${error.code || "ERROR"}: ${error.message || error}` : "";
+  target.textContent = error ? localizeDiagnostic(error.message || String(error)) : "";
   target.classList.toggle("hidden", !error);
+}
+
+function localizeDiagnostic(message) {
+  for (const [source, label] of Object.entries(diagnosticLabels)) {
+    message = message.replace(source, label);
+  }
+  return message;
 }
 
 function formatValue(value) {
@@ -88,27 +131,92 @@ function renderProgress(result) {
   });
   const status = failed ? "任务失败，查看下方失败阶段和错误详情。"
     : task.status === "completed" ? "任务完成，结果已保存。"
-    : `正在处理 · ${currentStages[activeIndex]?.label || task.status}`;
+    : `正在处理 · ${currentStages[activeIndex]?.label || statusLabel(task.status)}`;
   if (pipelineStatus.textContent !== status) pipelineStatus.textContent = status;
+}
+
+function renderActivity(task, workbench) {
+  const section = document.querySelector("#agent-activity");
+  section.classList.toggle("hidden", !task.prompt);
+  if (!task.prompt) return;
+  const list = document.querySelector("#agent-events");
+  const events = workbench?.events || [];
+  if (activityTaskId !== task.task_id || activityCount > events.length) {
+    activityTaskId = task.task_id;
+    activityCount = 0;
+    list.replaceChildren();
+  }
+  if (!events.length) {
+    const message = task.status === "pending" ? "任务已接收，等待执行。" : "这条历史任务没有保存逐步回复，可查看上方进度和下方证据。";
+    if (list.textContent !== message) {
+      const item = document.createElement("li");
+      item.textContent = message;
+      list.replaceChildren(item);
+    }
+    return;
+  }
+  if (!activityCount) list.replaceChildren();
+  for (const event of events.slice(activityCount)) {
+    const item = document.createElement("li");
+    const heading = document.createElement("strong");
+    heading.textContent = `${statusLabel(event.status)}${event.round ? ` · 第 ${event.round} 轮` : ""}`;
+    const time = document.createElement("time");
+    time.dateTime = event.recorded_at;
+    time.textContent = new Date(event.recorded_at).toLocaleTimeString();
+    const message = document.createElement("p");
+    message.textContent = localizeDiagnostic(event.message);
+    item.append(heading, time, message);
+    list.append(item);
+  }
+  activityCount = events.length;
+}
+
+function renderReferences(task, workbench) {
+  const evidence = document.querySelector("#knowledge-evidence");
+  const list = document.querySelector("#knowledge-references");
+  const references = workbench.reference_details?.length ? workbench.reference_details : workbench.references
+    .map((id) => ({ id, type: id.split("_")[0], name: id }))
+    .filter(({ type }) => Object.hasOwn(referenceLabels, type));
+  const signature = JSON.stringify([task.task_id, references]);
+  list.classList.toggle("hidden", !references.length);
+  if (signature !== referenceSignature) {
+    referenceSignature = signature;
+    list.replaceChildren();
+    for (const reference of references) {
+      const item = document.createElement("li");
+      const link = document.createElement("a");
+      link.className = "reference-card";
+      link.href = `#knowledge/${encodeURIComponent(reference.type)}/${encodeURIComponent(reference.id)}`;
+      const kind = document.createElement("span");
+      kind.textContent = referenceLabels[reference.type] || "知识记录";
+      const name = document.createElement("strong");
+      name.textContent = reference.name;
+      link.append(kind, name);
+      item.append(link);
+      list.append(item);
+    }
+  }
+  evidence.textContent = references.length ? `本次采用了 ${references.length} 条知识参考。`
+    : workbench.references.length ? `知识引用 · ${workbench.references.join("、")}`
+    : task.status === "retrieving" ? "正在检索相关案例。" : "暂无匹配的历史验证记录。";
 }
 
 function renderWorkbench(result) {
   const { task, workbench } = result;
   document.querySelector("#prompt-exchange").classList.toggle("hidden", !task.prompt);
   document.querySelector("#workbench-result").classList.toggle("hidden", !workbench);
-  if (!workbench) return;
+  renderActivity(task, workbench);
+  if (!task.prompt) return;
   document.querySelector("#prompt-user").textContent = task.prompt;
-  const dimensions = task.operator === "matmul" ? "M×K×N" : "长度";
-  document.querySelector("#prompt-assistant").textContent = `任务已解析为 ${task.operator} · ${task.dtype} · ${dimensions} ${task.shape.join("×")}${task.kernelbench_case ? " · KernelBench Level 1 #1" : ""}`;
+  const dimensions = task.operator === "matmul" ? "M×K×N" : task.shape.length === 2 ? "行×列" : "长度";
+  document.querySelector("#prompt-assistant").textContent = `已识别任务：${operatorLabels[task.operator] || task.operator} · ${dtypeLabel(task.dtype)} · ${dimensions} ${task.shape.join("×")}${task.kernelbench_case ? " · KernelBench Level 1 #1" : ""}`;
   document.querySelector("#reuse-prompt").onclick = () => {
     const input = promptForm.elements.namedItem("prompt");
     input.value = task.prompt;
     input.focus();
   };
-  const evidence = document.querySelector("#knowledge-evidence");
-  evidence.textContent = workbench.references.length
-    ? `知识引用 · ${workbench.references.join("、")}`
-    : "暂无匹配的历史验证记录。";
+  if (!workbench) return;
+  renderReferences(task, workbench);
   const rows = document.querySelector("#candidate-rows");
   const signature = JSON.stringify([task.task_id, workbench.winner, workbench.candidates]);
   if (candidateSignature !== signature) {
@@ -118,11 +226,24 @@ function renderWorkbench(result) {
     rows.replaceChildren();
     candidateTaskId = task.task_id;
     candidateSignature = signature;
+    const winner = workbench.candidates.find((candidate) => candidate.round === workbench.winner);
+    const comparison = document.querySelector("#latency-comparison");
+    comparison.classList.toggle("hidden", !winner?.latency_ms || !winner?.baseline_ms);
+    if (winner?.latency_ms && winner?.baseline_ms) {
+      const max = Math.max(winner.latency_ms, winner.baseline_ms);
+      const verdict = winner.speedup > 1 ? "快于基线" : winner.speedup < 1 ? "慢于基线" : "与基线持平";
+      document.querySelector("#latency-caption").textContent = `第 ${winner.round} 轮 · ${winner.speedup.toFixed(3)}× · ${verdict}`;
+      for (const [name, latency] of [["triton", winner.latency_ms], ["pytorch", winner.baseline_ms]]) {
+        document.querySelector(`#latency-${name}-bar`).style.setProperty("--ratio", `${latency / max * 100}%`);
+        document.querySelector(`#latency-${name}`).textContent = `${latency.toFixed(5)} ms`;
+      }
+    }
     for (const candidate of workbench.candidates) {
       const row = document.createElement("tr");
+      row.classList.toggle("selected-candidate", candidate.round === workbench.winner);
       const values = [
         `第 ${candidate.round} 轮${candidate.round === workbench.winner ? " · 已选" : ""}`,
-        candidate.passed ? `通过 ${candidate.trials}/5` : candidate.error || "未通过",
+        candidate.passed ? `通过 ${candidate.trials}/5` : localizeDiagnostic(candidate.error || "未通过"),
         candidate.latency_ms == null ? "—" : `${candidate.latency_ms.toFixed(5)} ms`,
         candidate.baseline_ms == null ? "—" : `${candidate.baseline_ms.toFixed(5)} ms`,
         candidate.speedup == null ? "—" : `${candidate.speedup.toFixed(3)}×`,
@@ -163,11 +284,11 @@ function renderTask(result) {
   refreshButton.disabled = false;
   document.querySelector("#task-summary").textContent = `当前任务：${task.task_id}`;
   document.querySelector("#task-id").textContent = task.task_id;
-  document.querySelector("#task-status").textContent = task.status;
-  document.querySelector("#task-operator").textContent = task.operator;
+  document.querySelector("#task-status").textContent = statusLabel(task.status);
+  document.querySelector("#task-operator").textContent = operatorLabels[task.operator] || task.operator;
   document.querySelector("#task-shape").textContent = `[${task.shape.join(", ")}]`;
-  document.querySelector("#task-dtype").textContent = task.dtype;
-  document.querySelector("#failure-stage").textContent = task.failure_stage || "—";
+  document.querySelector("#task-dtype").textContent = dtypeLabel(task.dtype);
+  document.querySelector("#failure-stage").textContent = failureLabels[task.failure_stage] || "—";
   renderProgress(result);
   renderWorkbench(result);
   const generation = result.generation;
@@ -182,7 +303,7 @@ function renderTask(result) {
   evaluationElement.textContent = evaluation ? `${evaluation.passed ? "通过" : "失败"}：${evaluation.message}（最大绝对误差：${evaluation.max_abs_error ?? "—"}，容差：${evaluation.tolerance}）` : "暂无评估结果";
   const benchmark = result.benchmark;
   const benchmarkDetails = document.querySelector("#benchmark-result");
-  benchmarkDetails.textContent = benchmark ? `${benchmark.latency_ms} ms · ${benchmark.measurement_method} · ${benchmark.is_simulated ? "模拟数据，不代表真实 GPU 性能" : "实测数据"}` : "暂无性能记录";
+  benchmarkDetails.textContent = benchmark ? `${benchmark.latency_ms} ms · ${measurementLabels[benchmark.measurement_method] || benchmark.measurement_method} · ${benchmark.is_simulated ? "模拟数据，不代表真实 GPU 性能" : "实测数据"}` : "暂无性能记录";
   const gpu = benchmark?.gpu_environment;
   if (gpu) {
     const environment = document.createElement("div");
@@ -210,7 +331,7 @@ function renderTaskList(payload) {
     taskButton.addEventListener("click", () => loadTask(task.task_id));
     taskCell.append(taskButton);
     row.append(taskCell);
-    [task.operator, `[${task.shape.join(", ")}]`, task.dtype].forEach((value) => {
+    [operatorLabels[task.operator] || task.operator, `[${task.shape.join(", ")}]`, dtypeLabel(task.dtype)].forEach((value) => {
       const cell = document.createElement("td");
       cell.textContent = value;
       row.append(cell);
@@ -218,7 +339,7 @@ function renderTaskList(payload) {
     const statusCell = document.createElement("td");
     const status = document.createElement("span");
     status.className = `status status-${task.status}`;
-    status.textContent = task.status;
+    status.textContent = statusLabel(task.status);
     statusCell.append(status);
     row.append(statusCell);
     const createdCell = document.createElement("td");
@@ -239,9 +360,11 @@ async function request(path, options = {}) {
 }
 
 async function loadTasks() {
+  const version = ++listRequest;
   const params = new URLSearchParams({ limit: PAGE_SIZE, offset: currentOffset });
   if (statusFilter.value) params.set("status", statusFilter.value);
-  renderTaskList(await request(`/tasks?${params}`));
+  const results = await request(`/tasks?${params}`);
+  if (version === listRequest) renderTaskList(results);
 }
 
 async function loadTask(taskId) {
@@ -260,12 +383,16 @@ async function loadTask(taskId) {
 }
 
 async function watchTask(taskId, version) {
+  let previousStatus;
   while (version === watchVersion) {
     const result = await request(`/tasks/${encodeURIComponent(taskId)}`);
     if (version !== watchVersion) return;
     renderTask(result);
+    if (previousStatus !== result.task.status) {
+      previousStatus = result.task.status;
+      loadTasks().catch(() => {});
+    }
     if (terminal.has(result.task.status)) {
-      await loadTasks();
       if (version === watchVersion) {
         const failed = result.task.status === "failed";
         setMessage(failed ? "任务执行失败。" : "任务已完成。", failed);
@@ -302,7 +429,7 @@ form.addEventListener("submit", (event) => {
   const formData = new FormData(form);
   const shape = formData.get("shape").split(",").map((value) => Number(value.trim()));
   if (shape.length !== 1 || shape.some((dimension) => !Number.isInteger(dimension) || dimension <= 0)) {
-    setMessage("当前仅支持一个正整数 Shape，例如 4。", true);
+    setMessage("当前仅支持一维输入，请填写一个正整数，例如 4。", true);
     return;
   }
   submitTask("/tasks/submit", {

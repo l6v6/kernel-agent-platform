@@ -38,6 +38,15 @@ h3 { margin-bottom: 12px; font-size: 0.95rem; }
 .task-progress li[data-state="done"] { border-top-color: #19815a; }
 .task-progress li[data-state="failed"] { border-top-color: #b42318; background: #fff4f2; }
 .pipeline .message { margin: 12px 0 0; }
+.agent-activity { padding: 18px; border: 1px solid var(--border); border-radius: 12px; background: var(--panel); }
+.agent-events { list-style: none; padding: 0 0 0 12px; margin: 0; border-left: 2px solid #cddcff; }
+.agent-events li { padding: 10px 12px; overflow-wrap: anywhere; }
+.agent-events li + li { border-top: 1px solid var(--border); }
+.agent-events li:last-child { background: #f2f6ff; border-radius: 8px; }
+.agent-events time { margin-left: 8px; color: var(--ink-muted); font-size: .8rem; }
+.agent-events p { margin: 4px 0 0; }
+.knowledge-references { padding-left: 1.2rem; overflow-wrap: anywhere; }
+.prompt-form .form-actions { flex-wrap: wrap; }
 .prompt-form { display: grid; gap: 14px; }
 .structured-form { margin-top: 18px; }
 .structured-form summary { cursor: pointer; color: var(--primary); }
@@ -121,4 +130,80 @@ pre { overflow-x: auto; margin: 0; padding: 16px; border-radius: 10px; color: #e
 @media (max-width: 760px) {
   .knowledge-fields { grid-template-columns: 1fr; }
   .knowledge-row { flex-direction: column; }
+}
+
+:root {
+  --primary: #2947b6;
+  --primary-dark: #203485;
+  --border: #d9e2f1;
+  background: #eef3fa;
+}
+
+body {
+  background: radial-gradient(ellipse at top right, #dbe5ff, transparent 42rem),
+    radial-gradient(ellipse at 0 30rem, #d9f2ec, transparent 35rem), #eef3fa;
+}
+
+.container { width: min(1224px, calc(100% - 36px)); padding-top: 28px; }
+.page-header {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  min-height: 204px;
+  align-items: center;
+  padding: clamp(25px, 5vw, 58px);
+  margin-bottom: 16px;
+  border-radius: 24px;
+  color: #f6faff;
+  background: linear-gradient(118deg, #10223d 12%, #1a3468 62%, #0d655e);
+  box-shadow: 0 18px 40px #152d5540;
+}
+.page-header::after {
+  content: "";
+  z-index: -1;
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, transparent 31px, #a6f0ec27 32px) 0 0 / 32px 32px,
+    linear-gradient(transparent 31px, #a6f0ec27 32px) 0 0 / 32px 32px;
+  mask-image: linear-gradient(90deg, transparent 25%, black);
+}
+.page-header .eyebrow { color: #9af4df; }
+.page-header .subtitle { color: #d5e0f5; }
+.workspace-nav {
+  position: sticky;
+  top: 8px;
+  z-index: 4;
+  width: fit-content;
+  gap: 3px;
+  padding: 5px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: #ffffffeb;
+  backdrop-filter: blur(12px);
+  box-shadow: 0 5px 18px #152d5515;
+}
+.workspace-nav a { padding: 8px 12px; border-radius: 9px; text-decoration: none; }
+.workspace-nav a:hover { background: #edf3ff; }
+.panel { padding: clamp(16px, 3vw, 30px); border-radius: 20px; }
+#history, #knowledge, #tasks, #knowledge-detail, #pipeline-title { scroll-margin-top: 70px; }
+#prompt-form textarea { min-height: 106px; border-color: #bdccea; background: #f8fbff; }
+#prompt-form button[type="submit"] { background: linear-gradient(112deg, #344ec6, #23569d); box-shadow: 0 3px 10px #254a9038; }
+.secondary-button { border: 1px solid #e0e8ff; }
+.task-table th { background: #f1f5fc; }
+.task-table tbody tr:hover { background: #f6f9ff; }
+.task-table tbody .selected-candidate { background: #ebf8f4; }
+.knowledge-references { padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 8px; }
+.reference-card { display: grid; gap: 4px; padding: 11px 14px; border: 1px solid #cfddfb; border-radius: 10px; color: var(--primary); background: #f3f7ff; text-decoration: none; }
+.reference-card span { color: #465b81; font-size: .8rem; }
+.reference-card:hover { border-color: #708fe1; background: #eaf1ff; }
+.latency-comparison { margin: 0 0 18px; padding: 15px; border-radius: 12px; background: #f2f7ff; }
+.latency-comparison figcaption { margin-bottom: 10px; font-weight: 700; }
+.latency-comparison div { display: grid; grid-template-columns: 7rem minmax(12px, 1fr) 6rem; gap: 10px; align-items: center; margin: 6px 0; font-size: .85rem; }
+.latency-comparison i { height: 8px; width: var(--ratio); border-radius: 99px; background: #395bd1; }
+#latency-pytorch-bar { background: #1c846e; }
+.latency-comparison output { text-align: right; font-variant-numeric: tabular-nums; }
+:is(button, a, summary, select):focus-visible { outline: 3px solid #0e8177; outline-offset: 3px; }
+@media (max-width: 500px) {
+  .latency-comparison div { grid-template-columns: 5.6rem minmax(8px, 1fr) 4.9rem; gap: 5px; }
 }
