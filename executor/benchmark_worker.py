@@ -1,11 +1,14 @@
 """Single-device PyTorch versus Triton evaluation inside the GPU container."""
 
 import contextlib
+from functools import partial
 import importlib.util
 import json
 from pathlib import Path
 import statistics
 import sys
+
+TOLERANCES = {"float32": (0.002, 0.002), "float16": (0.002, 0.002), "bfloat16": (0.008, 0.016)}
 
 
 def load_source(name, source):
@@ -25,19 +28,31 @@ def make_case(torch, payload):
         return reference, lambda: tuple(item.cuda() for item in module.get_inputs())
 
     operator, shape = payload["operator"], payload["shape"]
+    dtype = getattr(torch, payload.get("dtype", "float32"))
     if operator == "matmul":
         m, k, n = shape
         dimensions = [(m, k), (k, n)]
         reference = torch.matmul
-    elif operator == "vector_add":
+    elif operator in {"vector_add", "vector_mul"}:
         dimensions = [shape, shape]
-        reference = torch.add
+        reference = torch.add if operator == "vector_add" else torch.mul
+    elif operator == "fused_silu_mul":
+        dimensions = [shape, shape]
+        reference = lambda a, b: torch.nn.functional.silu(a) * b
     elif operator == "relu":
         dimensions = [shape]
         reference = torch.relu
+    elif operator == "row_sum":
+        dimensions = [shape]
+        reference = partial(torch.sum, dim=-1)
+    elif operator == "softmax":
+        # Shift logits to catch implementations that exponentiate them directly.
+        return partial(torch.softmax, dim=-1), lambda: (
+            (torch.randn(shape, device="cuda", dtype=torch.float32) * 8 + 96).to(dtype),
+        )
     else:
         raise ValueError("Unsupported operator")
-    return reference, lambda: tuple(torch.randn(dims, device="cuda") for dims in dimensions)
+    return reference, lambda: tuple(torch.randn(dims, device="cuda", dtype=dtype) for dims in dimensions)
 
 
 def benchmark(torch, operation, inputs):
@@ -68,6 +83,7 @@ def peak_allocation(torch, operation, inputs):
 
 
 def compare(torch, launch, reference, make_inputs, payload):
+    atol, rtol = TOLERANCES[payload.get("dtype", "float32")]
     max_error = 0.0
     for trial in range(1, 6):
         torch.manual_seed(8000 + trial)
@@ -80,19 +96,22 @@ def compare(torch, launch, reference, make_inputs, payload):
             return {"trials": trial, "passed": False, "error": "Output shape, dtype, or device mismatch."}
         if not torch.isfinite(actual).all().item():
             return {"trials": trial, "passed": False, "error": "Non-finite output."}
-        max_error = max(max_error, (actual - expected).abs().max().item())
+        actual_float, expected_float = actual.float(), expected.float()
+        max_error = max(max_error, (actual_float - expected_float).abs().max().item())
         if not all(torch.equal(a, b) for a, b in zip(inputs, candidate_inputs)):
             return {"trials": trial, "passed": False, "error": "Input was modified."}
-        if not torch.allclose(actual, expected, atol=0.002, rtol=0.002):
+        if not torch.allclose(actual_float, expected_float, atol=atol, rtol=rtol):
             return {"trials": trial, "passed": False, "max_abs_error": max_error,
                     "error": "Output differs from PyTorch reference."}
-        del expected, actual, candidate_inputs
+        del expected, actual, candidate_inputs, actual_float, expected_float
     baseline = benchmark(torch, reference, inputs)
     latency = benchmark(torch, launch, inputs)
     result = {
         "trials": 5, "passed": True, "max_abs_error": max_error,
         "baseline_ms": baseline, "latency_ms": latency, "speedup": baseline / latency,
     }
+    if "dtype" in payload:
+        result.update(atol=atol, rtol=rtol)
     if payload.get("include_sample"):
         result["peak_allocated_bytes"] = peak_allocation(torch, launch, inputs)
         result["baseline_peak_allocated_bytes"] = peak_allocation(torch, reference, inputs)
@@ -123,10 +142,15 @@ def main():
     }
     with contextlib.redirect_stdout(sys.stderr), torch.inference_mode():
         torch.set_float32_matmul_precision("highest")
+        torch.backends.cuda.matmul.allow_fp16_reduced_precision_reduction = False
+        torch.backends.cuda.matmul.allow_bf16_reduced_precision_reduction = False
         try:
-            reference, make_inputs = make_case(torch, payload)
-            launch = load_source("candidate", payload["code"]).launch
-            result = compare(torch, launch, reference, make_inputs, payload)
+            if payload.get("dtype") == "bfloat16" and major < 8:
+                result = {"passed": False, "error": "此 NVIDIA GPU 不支持本项目要求的原生 BF16 执行。"}
+            else:
+                reference, make_inputs = make_case(torch, payload)
+                launch = load_source("candidate", payload["code"]).launch
+                result = compare(torch, launch, reference, make_inputs, payload)
         except Exception as exc:
             result = {"passed": False, "error": f"GPU evaluation failed ({type(exc).__name__})."}
     print("KERNEL_AGENT_RESULT=" + json.dumps({**result, "environment": environment}, allow_nan=False),

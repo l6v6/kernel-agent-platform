@@ -6,6 +6,7 @@ from contracts.knowledge import (
     FailureCase, HardwareKnowledge, KernelKnowledge, KnowledgeStatus,
     OperatorKnowledge, OptimizationExperience,
 )
+from contracts.results import ExperimentReference
 from contracts.workbench import OPERATIONS
 
 
@@ -35,7 +36,7 @@ def retrieve_experiment(manager, task):
                 detail = (record.get("conclusion") or record.get("error_message") or "")[:500]
             else:
                 continue
-            references.append(record["id"])
+            references.append(ExperimentReference(id=record["id"], type=kind, name=record["name"]))
             context.append(f"{kind} {record['id']}:\n{detail}")
     return references, "\n".join(context)
 
@@ -64,6 +65,7 @@ def publish_experiment(repository, task, workbench, environment):
             "peak_allocated_bytes": candidate.peak_allocated_bytes,
             "baseline_peak_allocated_bytes": candidate.baseline_peak_allocated_bytes,
             "max_abs_error": candidate.max_abs_error, "measurement_method": "cuda_events",
+            "atol": candidate.atol, "rtol": candidate.rtol,
             "warmup_launches": 5, "timed_batches": 5, "launches_per_batch": 20,
             "includes_compile_or_transfer": False,
             "environment": environment.model_dump(mode="json"), "kernelbench_case": task.kernelbench_case,

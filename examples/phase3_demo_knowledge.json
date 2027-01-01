@@ -72,6 +72,30 @@
     }
   },
   {
+    "type": "operator",
+    "record": {
+      "name": "fused_silu_mul",
+      "description": "Compute silu(a) * b for two equally shaped vectors in one Triton kernel. Silu is a / (1 + exp(-a)). For low-precision inputs, round the silu intermediate to the input dtype before multiplying, to match PyTorch Eager.",
+      "tags": [
+        "phase3-demo",
+        "SiLU"
+      ],
+      "source": "task:3cdd1147-8cde-4575-814b-eab5eba79420",
+      "id": "operator_workbench_fused_silu_mul",
+      "validation_status": "unverified",
+      "created_at": "2026-12-31T10:45:07.165980Z",
+      "updated_at": "2026-12-31T10:45:07.165980Z",
+      "category": "elementwise",
+      "formula": "out[i] = silu(a[i]) * b[i]",
+      "inputs": [],
+      "outputs": [],
+      "supported_dtypes": [
+        "float32"
+      ],
+      "reference_implementation": "torch.nn.functional.silu(a) * b"
+    }
+  },
+  {
     "type": "hardware",
     "record": {
       "name": "WZ6 GPU 0 · RTX 4090 D",
@@ -367,6 +391,68 @@
         },
         "kernelbench_case": "1_Square_matrix_multiplication_.py",
         "kernelbench_revision": "423217d9fda91e0c2d67e4a43bf62f96f6d104f1"
+      }
+    }
+  },
+  {
+    "type": "kernel",
+    "record": {
+      "name": "fused_silu_mul · 3cdd1147",
+      "description": null,
+      "tags": [
+        "phase3-demo",
+        "SiLU"
+      ],
+      "source": "task:3cdd1147-8cde-4575-814b-eab5eba79420",
+      "id": "kernel_workbench_3cdd1147-8cde-4575-814b-eab5eba79420",
+      "validation_status": "performance_verified",
+      "created_at": "2026-12-31T10:52:59.838659Z",
+      "updated_at": "2026-12-31T10:52:59.838659Z",
+      "operator_id": "operator_workbench_fused_silu_mul",
+      "language": "triton",
+      "code": "import torch\nimport triton\nimport triton.language as tl\n\n\n@triton.jit\ndef _fused_silu_mul_kernel(\n    a, b, out, n, A_STRIDE: tl.constexpr, B_STRIDE: tl.constexpr, BLOCK_SIZE: tl.constexpr\n):\n    offsets = tl.program_id(0) * BLOCK_SIZE + tl.arange(0, BLOCK_SIZE)\n    mask = offsets < n\n\n    x = tl.load(a + offsets * A_STRIDE, mask=mask, other=0.0)\n    y = tl.load(b + offsets * B_STRIDE, mask=mask, other=0.0)\n\n    x_fp32 = x.to(tl.float32)\n    silu = (x_fp32 / (1.0 + tl.exp(-x_fp32))).to(x.dtype)\n    result = silu.to(tl.float32) * y.to(tl.float32)\n    tl.store(out + offsets, result, mask=mask)\n\n\ndef launch(a, b):\n    out = torch.empty_like(a, memory_format=torch.contiguous_format)\n    n = a.numel()\n    if n:\n        block_size = 1024\n        _fused_silu_mul_kernel[(triton.cdiv(n, block_size),)](\n            a,\n            b,\n            out,\n            n,\n            A_STRIDE=a.stride(0),\n            B_STRIDE=b.stride(0),\n            BLOCK_SIZE=block_size,\n            num_warps=4,\n        )\n    return out",
+      "framework": "PyTorch",
+      "supported_dtypes": [
+        "float32"
+      ],
+      "supported_shapes": [
+        [
+          16777216
+        ]
+      ],
+      "launch_config": {},
+      "hardware_ids": [
+        "hardware_wz6_gpu_1"
+      ],
+      "correctness_passed": true,
+      "performance_metrics": {
+        "latency_ms": 0.21877760887145997,
+        "baseline_ms": 0.3644927978515625,
+        "speedup": 1.6660425156475482,
+        "trials": 5,
+        "throughput": 76.68616585830428,
+        "throughput_unit": "Gelem/s",
+        "peak_allocated_bytes": 67108864,
+        "baseline_peak_allocated_bytes": 134217728,
+        "max_abs_error": 1.9073486328125e-06,
+        "measurement_method": "cuda_events",
+        "atol": 0.002,
+        "rtol": 0.002,
+        "warmup_launches": 5,
+        "timed_batches": 5,
+        "launches_per_batch": 20,
+        "includes_compile_or_transfer": false,
+        "environment": {
+          "device_name": "NVIDIA GeForce RTX 4090 D",
+          "compute_capability": "8.9",
+          "torch_version": "2.8.0+cu129",
+          "triton_version": "3.4.0",
+          "cuda_version": "12.9",
+          "image": "docker.1ms.run/pytorch/pytorch:2.8.0-cuda12.9-cudnn9-devel",
+          "device_selector": "1"
+        },
+        "kernelbench_case": null,
+        "kernelbench_revision": null
       }
     }
   },
@@ -695,6 +781,99 @@
       },
       "conclusion": "采用第 1 轮，实测相对 PyTorch 为 0.896×。",
       "evidence": "task:f347546a-641b-4a88-9de5-82ea86b2df4f"
+    }
+  },
+  {
+    "type": "experience",
+    "record": {
+      "name": "fused_silu_mul 候选对比",
+      "description": null,
+      "tags": [
+        "phase3-demo",
+        "SiLU"
+      ],
+      "source": "task:3cdd1147-8cde-4575-814b-eab5eba79420",
+      "id": "experience_workbench_3cdd1147-8cde-4575-814b-eab5eba79420",
+      "validation_status": "unverified",
+      "created_at": "2026-12-31T10:52:59.838659Z",
+      "updated_at": "2026-12-31T10:52:59.838659Z",
+      "operator_id": "operator_workbench_fused_silu_mul",
+      "kernel_id": "kernel_workbench_3cdd1147-8cde-4575-814b-eab5eba79420",
+      "hardware_id": "hardware_wz6_gpu_1",
+      "optimization_method": "基于正确性和实测性能反馈再次生成",
+      "conditions": {
+        "shape": [
+          16777216
+        ],
+        "dtype": "float32"
+      },
+      "before_metrics": {
+        "round": 1,
+        "passed": true,
+        "trials": 5,
+        "max_abs_error": 1.9073486328125e-06,
+        "latency_ms": 0.21882240772247313,
+        "baseline_ms": 0.3644927978515625,
+        "speedup": 1.6657014317923027,
+        "throughput": 76.67046613104684,
+        "throughput_unit": "Gelem/s",
+        "peak_allocated_bytes": 67108864,
+        "baseline_peak_allocated_bytes": 134217728,
+        "expected_sample": [
+          0.30624666810035706,
+          0.11573821306228638,
+          0.013602208346128464,
+          1.0444273948669434,
+          0.008121205493807793,
+          -0.7237738966941833,
+          -0.11193551868200302,
+          0.026135621592402458
+        ],
+        "actual_sample": [
+          0.30624666810035706,
+          0.11573821306228638,
+          0.013602208346128464,
+          1.0444273948669434,
+          0.008121206425130367,
+          -0.7237739562988281,
+          -0.11193551868200302,
+          0.026135623455047607
+        ],
+        "error": null,
+        "atol": 0.002,
+        "rtol": 0.002
+      },
+      "after_metrics": {
+        "latency_ms": 0.21877760887145997,
+        "baseline_ms": 0.3644927978515625,
+        "speedup": 1.6660425156475482,
+        "trials": 5,
+        "throughput": 76.68616585830428,
+        "throughput_unit": "Gelem/s",
+        "peak_allocated_bytes": 67108864,
+        "baseline_peak_allocated_bytes": 134217728,
+        "max_abs_error": 1.9073486328125e-06,
+        "measurement_method": "cuda_events",
+        "atol": 0.002,
+        "rtol": 0.002,
+        "warmup_launches": 5,
+        "timed_batches": 5,
+        "launches_per_batch": 20,
+        "includes_compile_or_transfer": false,
+        "environment": {
+          "device_name": "NVIDIA GeForce RTX 4090 D",
+          "compute_capability": "8.9",
+          "torch_version": "2.8.0+cu129",
+          "triton_version": "3.4.0",
+          "cuda_version": "12.9",
+          "image": "docker.1ms.run/pytorch/pytorch:2.8.0-cuda12.9-cudnn9-devel",
+          "device_selector": "1"
+        },
+        "kernelbench_case": null,
+        "kernelbench_revision": null
+      },
+      "conclusion": "采用第 2 轮，实测相对 PyTorch 为 1.666×。",
+      "evidence": "task:3cdd1147-8cde-4575-814b-eab5eba79420"
     }
   },
   {

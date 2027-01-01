@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Kernel Agent Platform</title>
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=phase3-evidence">
 </head>
 <body>
   <main class="container">
@@ -16,12 +16,12 @@
       </div>
     </header>
 
-    <nav class="workspace-nav" aria-label="功能导航"><a href="#tasks">任务管理</a><a href="#knowledge">知识库</a></nav>
+    <nav class="workspace-nav" aria-label="功能导航"><a href="#tasks">创建任务</a><a href="#history">任务记录</a><a href="#knowledge">知识库</a></nav>
     <section class="panel" id="tasks">
       <div class="section-heading">
         <div>
           <h2>算子工作台</h2>
-          <p>支持 float32 向量加法、ReLU、矩阵乘法和 KernelBench L1 #1。</p>
+          <p>支持 FP32、FP16 和 BF16。KernelBench L1 #1 使用官方 FP32 输入。</p>
         </div>
       </div>
       <form id="prompt-form" class="prompt-form">
@@ -31,8 +31,14 @@
         <div class="form-actions">
           <button type="submit">生成并验证</button>
           <button type="button" class="secondary-button" data-prompt="生成长度 1031 的 float32 向量加法">向量加法</button>
+          <button type="button" class="secondary-button" data-prompt="生成长度 1031 的 float32 向量逐元素乘法">向量乘法</button>
           <button type="button" class="secondary-button" data-prompt="生成长度 1031 的 float32 ReLU">ReLU</button>
           <button type="button" class="secondary-button" data-prompt="生成 float32 矩阵乘法 128×64×96">矩阵乘法</button>
+          <button type="button" class="secondary-button" data-prompt="生成 32×129 的 float32 矩阵按行求和">按行求和</button>
+          <button type="button" class="secondary-button" data-prompt="对 32×129 的 float32 矩阵做 Softmax，沿最后一维">Softmax</button>
+          <button type="button" class="secondary-button" data-prompt="生成 FP16 矩阵乘法 128×64×96">FP16 矩阵乘法</button>
+          <button type="button" class="secondary-button" data-prompt="对 32×129 的 BF16 矩阵做 Softmax">BF16 Softmax</button>
+          <button type="button" class="secondary-button" data-prompt="生成长度 16777216 的 FP32 融合 SiLU 乘法">融合 SiLU 乘法</button>
           <button type="button" class="secondary-button" data-prompt="KernelBench L1 #1">KernelBench L1 #1</button>
         </div>
       </form>
@@ -41,8 +47,8 @@
       <summary>使用结构化参数</summary>
       <form id="task-form" class="task-form">
         <label>算子<input name="operator" value="vector_add" required></label>
-        <label>Shape<input name="shape" value="4" inputmode="numeric" required><small>使用逗号分隔，例如：4</small></label>
-        <label>Dtype<input name="dtype" value="float32" required></label>
+        <label>输入形状<input name="shape" value="4" inputmode="numeric" required><small>一维向量长度，例如 4</small></label>
+        <label>数据类型<input name="dtype" value="float32" required></label>
         <label class="full-width">描述<textarea name="description" rows="3" placeholder="计算两个向量对应位置元素之和"></textarea></label>
         <div class="form-actions full-width">
           <button type="submit">提交任务</button>
@@ -51,7 +57,7 @@
       </details>
     </section>
 
-    <section class="panel task-list-panel">
+    <section class="panel task-list-panel" id="history">
       <div class="section-heading">
         <div><h2>任务列表</h2><p id="list-summary">加载中……</p></div>
         <div class="list-actions">
@@ -74,7 +80,7 @@
       <div id="list-empty-state" class="empty-state">暂无任务</div>
       <div class="table-wrap">
         <table id="task-table" class="task-table hidden">
-          <thead><tr><th>Task ID</th><th>算子</th><th>Shape</th><th>Dtype</th><th>状态</th><th>创建时间</th></tr></thead>
+          <thead><tr><th>任务编号</th><th>算子</th><th>输入形状</th><th>数据类型</th><th>状态</th><th>创建时间</th></tr></thead>
           <tbody id="task-list-body"></tbody>
         </table>
       </div>
@@ -102,14 +108,24 @@
           <ol id="task-progress" class="task-progress" aria-label="任务阶段"></ol>
           <p id="pipeline-status" class="message" role="status"></p>
         </section>
+        <section id="agent-activity" class="agent-activity hidden" aria-labelledby="agent-activity-title">
+          <h3 id="agent-activity-title">Agent 工作动态</h3>
+          <ol id="agent-events" class="agent-events" role="log" aria-label="工作步骤和结果" aria-relevant="additions"></ol>
+        </section>
         <dl class="metadata">
-          <div><dt>Task ID</dt><dd id="task-id">—</dd></div><div><dt>状态</dt><dd id="task-status">—</dd></div>
-          <div><dt>算子</dt><dd id="task-operator">—</dd></div><div><dt>Shape</dt><dd id="task-shape">—</dd></div>
-          <div><dt>Dtype</dt><dd id="task-dtype">—</dd></div><div><dt>失败阶段</dt><dd id="failure-stage">—</dd></div>
+          <div><dt>任务编号</dt><dd id="task-id">—</dd></div><div><dt>状态</dt><dd id="task-status">—</dd></div>
+          <div><dt>算子</dt><dd id="task-operator">—</dd></div><div><dt>输入形状</dt><dd id="task-shape">—</dd></div>
+          <div><dt>数据类型</dt><dd id="task-dtype">—</dd></div><div><dt>失败阶段</dt><dd id="failure-stage">—</dd></div>
         </dl>
         <section id="workbench-result" class="result-block hidden" aria-labelledby="workbench-title">
           <h3 id="workbench-title">候选与知识证据</h3>
+          <figure id="latency-comparison" class="latency-comparison hidden">
+            <figcaption id="latency-caption"></figcaption>
+            <div><span>Triton</span><i id="latency-triton-bar"></i><output id="latency-triton"></output></div>
+            <div><span>PyTorch Eager</span><i id="latency-pytorch-bar"></i><output id="latency-pytorch"></output></div>
+          </figure>
           <p id="knowledge-evidence" class="message"></p>
+          <ul id="knowledge-references" class="knowledge-references hidden"></ul>
           <div class="table-wrap">
             <table class="task-table">
               <thead><tr><th>轮次</th><th>正确性</th><th>Triton</th><th>PyTorch</th><th>加速比</th><th>吞吐量</th><th>峰值分配</th><th>源码</th></tr></thead>
@@ -135,8 +151,8 @@
       <section id="knowledge-editor" class="knowledge-detail hidden" aria-labelledby="knowledge-editor-title"><h3 id="knowledge-editor-title">新增知识</h3><p class="message">数组和对象使用 JSON；可空字段留空表示 null。修改时仅提交发生变化的字段。</p><form id="knowledge-form"><div id="knowledge-fields" class="knowledge-fields"></div><div class="form-actions"><button type="submit">保存</button><button id="knowledge-cancel" type="button" class="secondary-button">取消</button></div><p id="knowledge-form-message" class="message error" role="alert"></p></form></section>
     </section>
   </main>
-  <script src="app.js"></script>
-  <script src="knowledge_api.js"></script>
-  <script src="knowledge.js"></script>
+  <script src="app.js?v=phase3-evidence"></script>
+  <script src="knowledge_api.js?v=phase3-evidence"></script>
+  <script src="knowledge.js?v=phase3-evidence"></script>
 </body>
 </html>

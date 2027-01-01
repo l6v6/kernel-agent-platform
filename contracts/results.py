@@ -3,11 +3,12 @@
 Result models returned by different modules.
 """
 
+from datetime import datetime, timezone
 from typing import Any
 
 from pydantic import Field, model_validator
 
-from .common import ContractModel, ErrorInfo
+from .common import ContractModel, ErrorInfo, TaskStatus
 from .task import Task
 
 
@@ -211,10 +212,27 @@ class CandidateResult(ContractModel):
     expected_sample: list[float] = Field(default_factory=list, max_length=8)
     actual_sample: list[float] = Field(default_factory=list, max_length=8)
     error: str | None = None
+    atol: float | None = Field(default=None, ge=0, allow_inf_nan=False)
+    rtol: float | None = Field(default=None, ge=0, allow_inf_nan=False)
+
+
+class ExperimentReference(ContractModel):
+    id: str
+    type: str
+    name: str
+
+
+class WorkbenchEvent(ContractModel):
+    status: TaskStatus
+    message: str
+    round: int | None = Field(default=None, ge=1, le=2)
+    recorded_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 
 class WorkbenchResult(ContractModel):
     references: list[str] = Field(default_factory=list)
+    reference_details: list[ExperimentReference] = Field(default_factory=list)
+    events: list[WorkbenchEvent] = Field(default_factory=list)
     candidates: list[CandidateResult] = Field(default_factory=list)
     winner: int | None = None
     knowledge_id: str | None = None

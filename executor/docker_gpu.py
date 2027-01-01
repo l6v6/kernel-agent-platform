@@ -1,6 +1,7 @@
 """Opt-in Docker GPU executor. Requires an administrator-approved GPU and image."""
 
 import json
+import logging
 import math
 import os
 import re
@@ -12,6 +13,8 @@ from uuid import uuid4
 
 from contracts import ErrorInfo, ExecutionResult
 from contracts.results import GPUEnvironment
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -95,14 +98,14 @@ class DockerGPUExecutor:
     def evaluate_candidate(self, task, source, reference=None):
         return self._run_worker("benchmark_worker.py", {
             "code": source, "operator": task.operator, "shape": task.shape, "reference": reference,
-            "include_sample": True,
+            "include_sample": True, "dtype": task.dtype,
         })
 
     def _run_worker(self, filename, payload):
         name = "kernel-agent-" + uuid4().hex
         worker = Path(__file__).with_name(filename).read_text(encoding="utf-8")
         command = [
-            "docker", "run", "--rm", "--pull", "never", "--name", name, "-i",
+            "docker", "run", "--pull", "never", "--name", name, "-i",
             "--network", "none", "--read-only", "--tmpfs", "/tmp:rw,exec,size=2g",
             "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
             "--pids-limit", "512", "--gpus", "device=" + self.config.device,
@@ -110,9 +113,9 @@ class DockerGPUExecutor:
             "-e", "CUDA_CACHE_PATH=/tmp/cuda", "-e", "XDG_CACHE_HOME=/tmp/cache",
             self.config.image, "python", "-I", "-c", worker,
         ]
+        payload = json.dumps(payload, allow_nan=False)
+        command = self._command(command, len(payload.encode("utf-8")))
         try:
-            payload = json.dumps(payload, allow_nan=False)
-            command = self._command(command, len(payload.encode("utf-8")))
             proc = subprocess.run(command, input=payload, text=True, encoding="utf-8",
                                   capture_output=True, timeout=self.config.timeout_seconds)
             if proc.returncode:
@@ -123,10 +126,13 @@ class DockerGPUExecutor:
                 raise RuntimeError("Invalid GPU worker response.")
             return json.loads(lines[0])
         except subprocess.TimeoutExpired:
-            # Docker may keep running after the client is killed. Remove only our own container.
-            try:
-                subprocess.run(self._command(["docker", "rm", "-f", name]),
-                               capture_output=True, timeout=15)
-            except (OSError, subprocess.TimeoutExpired):
-                pass
             raise RuntimeError("GPU execution timed out; check the named container on the host.") from None
+        finally:
+            # Let Docker return the worker's exit status before waiting for removal.
+            try:
+                cleanup = subprocess.run(self._command(["docker", "rm", "-f", name]),
+                                         capture_output=True, timeout=15)
+                if cleanup.returncode and b"No such container" not in cleanup.stderr:
+                    logger.warning("Docker could not remove GPU container %s", name)
+            except (OSError, subprocess.TimeoutExpired):
+                logger.warning("Docker cleanup did not finish for GPU container %s", name)

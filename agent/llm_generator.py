@@ -11,7 +11,7 @@ from urllib.parse import urlparse
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from contracts import ErrorInfo, GenerationResult, Task
-from contracts.workbench import OPERATIONS
+from contracts.workbench import DTYPE_ALIASES, OPERATIONS, UNARY_OPERATIONS
 
 
 class _NoRedirect(HTTPRedirectHandler):
@@ -77,19 +77,27 @@ class LLMGenerator:
                                 error=ErrorInfo(code="GENERATION_ERROR", message=message))
 
     def __call__(self, task: Task, guidance: str = "") -> GenerationResult:
-        if not isinstance(task, Task) or task.dtype != "float32":
-            return self._failure("Phase 3 supports one-dimensional float32 vector_add only.")
+        if not isinstance(task, Task):
+            return self._failure("Invalid generation task.")
         if task.prompt:
-            signature = "launch(a)" if task.operator == "relu" else "launch(a, b)"
+            if task.operator not in OPERATIONS or task.dtype not in DTYPE_ALIASES.values():
+                return self._failure("Unsupported workbench operation or dtype.")
+            signature = "launch(a)" if task.operator in UNARY_OPERATIONS else "launch(a, b)"
+            precision = ""
+            if task.dtype != "float32" and task.operator in {"matmul", "row_sum", "softmax"}:
+                precision = " Use float32 accumulation and intermediate reductions. Store the result in the original input dtype."
+            elif task.operator == "matmul":
+                precision = " Use IEEE float32 input precision with tl.dot."
             prompt = (
-                f"Return only Python source using torch and triton. Define {signature} for CUDA float32 tensors. "
+                f"Return only Python source using torch and triton. Define {signature} for CUDA {task.dtype} tensors. "
                 f"{OPERATIONS[task.operator]} Use a Triton JIT kernel with bounds masks. "
                 "Use torch only for allocating outputs, never for the computation. "
-                "Return a fresh tensor, preserve inputs, handle tail dimensions. For matrix multiplication "
-                "use IEEE float32 input precision with tl.dot. Do not include tests or top-level execution."
+                "Return a fresh tensor in the same dtype as the input, preserve inputs and handle tail dimensions."
+                f"{precision} Do not include tests or top-level execution."
             )
         else:
-            if task.operator != "vector_add" or len(task.shape) != 1 or not 1 <= task.shape[0] <= 65536:
+            if (task.operator != "vector_add" or task.dtype != "float32"
+                    or len(task.shape) != 1 or not 1 <= task.shape[0] <= 65536):
                 return self._failure("Phase 3 supports one-dimensional float32 vector_add only.")
             prompt = (
                 "Return only Python source code using torch and triton. Define launch(a, b) "

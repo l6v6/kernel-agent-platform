@@ -11,7 +11,7 @@ function deferred() {
   return { promise, resolve, reject };
 }
 
-function setupPage() {
+function setupPage(hash = '') {
   class Node {
     constructor(tag = 'div') {
       this.tagName = tag.toUpperCase(); this.children = []; this.listeners = {}; this.textContent = ''; this.disabled = false;
@@ -36,13 +36,40 @@ function setupPage() {
     update: () => { const request = deferred(); requests.push({ kind: 'save', ...request }); return request.promise; },
     delete: () => { requests.push({ kind: 'delete' }); return Promise.resolve(); }
   };
-  const window = { Knowledge: { schemas, parseFields: () => ({ name: 'changed' }), changedFields, createApi: () => api }, location: { port: '' }, fetch() {}, confirm: () => true };
+  const listeners = {};
+  const window = { Knowledge: { schemas, parseFields: () => ({ name: 'changed' }), changedFields, createApi: () => api }, location: { port: '', hash }, addEventListener: (name, callback) => { listeners[name] = callback; }, fetch() {}, confirm: () => true };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, 'knowledge.js'), 'utf8'), { window, document, FormData: class { entries() { return []; } } });
   const node = name => document.querySelector('#knowledge-' + name);
   const select = index => node('list').children[index].children[0].children[0].fire('click');
-  return { node, select, requests, submit, api };
+  const goTo = hash => { window.location.hash = hash; listeners.hashchange(); };
+  return { node, select, requests, submit, api, goTo, openRecord: window.Knowledge.openRecord };
 }
 const tick = () => new Promise(resolve => setImmediate(resolve));
+
+test('知识深链接在页面加载和来源切换时都打开对应记录', async () => {
+  const page = setupPage('#knowledge/kernel/kernel-01');
+  assert.deepEqual(page.requests.map(r => [r.type, r.id]), [['kernel', 'kernel-01']]);
+  page.goTo('#knowledge/failure/failure-02');
+  assert.deepEqual(page.requests.map(r => [r.type, r.id]), [['kernel', 'kernel-01'], ['failure', 'failure-02']]);
+  page.requests[1].resolve({ id: 'failure-02', name: '失败记录' });
+  page.requests[0].resolve({ id: 'kernel-01', name: '旧记录' });
+  await tick();
+  assert.equal(page.node('detail-fields').children[0].children[1].children[0].textContent, 'failure-02');
+});
+
+test('点击案例可打开对应知识类型，验证状态显示中文', async () => {
+  const page = setupPage();
+  await tick();
+  const opened = page.openRecord('kernel', 'verified-kernel');
+  const request = page.requests.at(-1);
+  assert.equal(request.type, 'kernel');
+  assert.equal(request.id, 'verified-kernel');
+  request.resolve({ id: 'verified-kernel', name: '示例', validation_status: 'performance_verified' });
+  await opened;
+  const field = page.node('detail-fields').children.at(-1);
+  assert.equal(field.children[0].textContent, '验证状态');
+  assert.equal(field.children[1].children[0].textContent, '实测已验证');
+});
 
 test('加载另一条详情时立即隐藏旧详情并清除删除目标', async () => {
   const page = setupPage(); await tick();
